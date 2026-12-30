@@ -1,0 +1,126 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", "Noto Sans Tamil", "Latha", "Nirmala UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", "Noto Sans Tamil", "Latha", "Nirmala UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  html:lang(ta) h1,
+  html:lang(ta) h2,
+  html:lang(ta) .font-display {
+    letter-spacing: 0;
+    line-height: 1.28;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid #C83226;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 106, 115, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 106, 115, 0.45);
+}
+
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
+
+/* Bottom navigation spring animations & press feedback */
+.cutify-bottom-nav-wrap {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+}
+
+.cutify-nav-pill {
+  transition: transform 380ms cubic-bezier(0.32, 1.24, 0.56, 1);
+  will-change: transform;
+}
+
+.cutify-nav-item {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cutify-nav-item:active {
+  transform: scale(0.91);
+  transition-duration: 90ms;
+}
+
+.cutify-nav-icon-wrap {
+  transition:
+    transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.cutify-nav-item[data-active="true"] .cutify-nav-icon-wrap {
+  transform: translate3d(0, -1px, 0) scale(1.12);
+}
+
+.cutify-nav-label {
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cutify-nav-item[data-active="true"] .cutify-nav-label {
+  transform: translate3d(0, -0.5px, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

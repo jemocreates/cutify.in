@@ -1,0 +1,10 @@
+{
+  "name": "Cutify",
+  "description": "Offline-first PDF toolkit with Book Scanner, Photo Scanner, automatic cropping, perspective correction, session recovery, and multilingual support.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
