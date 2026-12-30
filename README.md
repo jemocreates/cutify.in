@@ -101,7 +101,7 @@ Screenshots coming soon.
 
 **JemoCreates**
 
-GitHub: [@jemo-bug](https://github.com/jemo-bug)
+GitHub: [@jemo-bug](https://github.com/jemocreates)
 
 Instagram: [@jemocreates](https://www.instagram.com/jemocreates/)
 
