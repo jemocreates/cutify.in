@@ -745,7 +745,7 @@ export default function App() {
         );
       },
     });
-  }, [pushNavigationState, showToast, storeBlobAsDocument, t.common.error, t.common.noResults]);
+  }, [pushNavigationState, requestWithUnsavedGuard, showToast, storeBlobAsDocument, t.common.error, t.common.noResults]);
 
   return (
     <Layout
