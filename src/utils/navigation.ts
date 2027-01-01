@@ -109,15 +109,14 @@ export async function resolveViewerDocForPopState<TDoc extends { id: string }, T
     return false;
   }
 
-  if (doc && blob) {
-    deps.onResolve(doc, blob);
-    return true;
-  }
-  if (!doc && !blob) {
+  // A viewer history entry is valid only when both metadata and bytes exist.
+  // Never expose a stale/orphaned blob or metadata from a different document.
+  if (!doc || !blob) {
     deps.onResolve(null, null);
     return false;
   }
-  deps.onResolve(doc ?? null, blob ?? null);
-  return Boolean(blob);
+
+  deps.onResolve(doc, blob);
+  return true;
 }
 
