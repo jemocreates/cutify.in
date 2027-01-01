@@ -41,6 +41,18 @@ describe('inspectZipSafety', () => {
     assert.equal(res.ok, false);
   });
 
+  it('fails closed when ZIP end-of-central-directory metadata is missing', async () => {
+    const zip = new JSZip();
+    zip.file('[Content_Types].xml', '<Types/>');
+    zip.file('word/document.xml', '<w:document/>');
+    const complete = new Uint8Array(await zip.generateAsync({ type: 'arraybuffer' }));
+    // A standard ZIP end-of-central-directory record is 22 bytes when there is no comment.
+    const truncated = complete.slice(0, Math.max(4, complete.length - 22));
+    const res = await inspectZipSafety(truncated);
+    assert.equal(res.ok, false);
+    assert.equal(res.errorCode, 'invalid-zip');
+  });
+
   it('enforces maxEntries limit', async () => {
     const zip = new JSZip();
     for (let i = 0; i < 6; i++) {
