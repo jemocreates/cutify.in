@@ -26,6 +26,10 @@ import {
 import { notifyDownloadResult, saveFileBlob, shareFileBlob } from '../utils/download';
 import { getDocumentBlob } from '../utils/storage';
 import { ConfirmDialog } from './ConfirmDialog';
+import { DocumentTypeIcon } from './DocumentTypeIcon';
+import { iconFgClass } from '../theme/iconColors';
+import { USE_AUTHENTIC_FORMAT_ICONS } from './FileFormatGlyph';
+import { ToolGlyph } from './ToolGlyph';
 
 interface DocumentManagerProps {
   t: TranslationStrings;
@@ -154,7 +158,11 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
             onClick={() => setShowNewFolder((v) => !v)}
             className="cutify-tool-interactive flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-surface px-3.5 py-2 text-xs font-medium text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
           >
-            <FolderPlus className="h-3.5 w-3.5" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="folder-new" className="h-4 w-4 shrink-0" />
+            ) : (
+              <FolderPlus className={`h-3.5 w-3.5 ${iconFgClass('blue')}`} />
+            )}
             {t.documents.newFolder}
           </button>
           <button
@@ -162,7 +170,11 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
             onClick={handleCheckDuplicates}
             className="cutify-tool-interactive flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-surface px-3.5 py-2 text-xs font-medium text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
           >
-            <CopyCheck className="h-3.5 w-3.5" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="duplicates" className="h-4 w-4 shrink-0" />
+            ) : (
+              <CopyCheck className={`h-3.5 w-3.5 ${iconFgClass('purple')}`} />
+            )}
             {t.documents.findDuplicates}
           </button>
           <button
@@ -170,7 +182,11 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
             onClick={() => fileInputRef.current?.click()}
             className="cutify-tool-interactive flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent hover:bg-theme-accent-hover active:bg-theme-accent-active"
           >
-            <Upload className="h-3.5 w-3.5" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
+            ) : (
+              <Upload className="h-3.5 w-3.5" />
+            )}
             {t.common.addFiles}
           </button>
         </div>
@@ -258,7 +274,11 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
               onClick={() => setSelectedFolder(f.id)}
               className="flex items-center gap-1.5 px-3 py-1.5"
             >
-              <Folder className="h-3.5 w-3.5" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="documents" className="h-4 w-4 shrink-0" />
+              ) : (
+                <Folder className={`h-3.5 w-3.5 ${selectedFolder === f.id ? '' : iconFgClass('blue')}`} />
+              )}
               {f.name}
             </button>
             <button
@@ -267,7 +287,11 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
               onClick={() => setDeletingFolder(f)}
               className="border-l border-current/20 px-2 py-1.5 opacity-75 hover:opacity-100"
             >
-              <Trash2 className="h-3 w-3" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="trash" className="h-3.5 w-3.5" />
+              ) : (
+                <Trash2 className={`h-3 w-3 ${selectedFolder === f.id ? '' : iconFgClass('rose')}`} />
+              )}
             </button>
           </div>
         ))}
@@ -277,7 +301,11 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
       {allTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 flex items-center gap-1 text-xs font-medium text-theme-muted">
-            <Tag className="h-3.5 w-3.5" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="tag" className="h-4 w-4 shrink-0" />
+            ) : (
+              <Tag className={`h-3.5 w-3.5 ${iconFgClass('teal')}`} />
+            )}
             {t.documents.tags}:
           </span>
           <button
@@ -334,7 +362,13 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">
+                <ToolGlyph kind="search" className="h-4 w-4" />
+              </span>
+            ) : (
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted" />
+            )}
             <input
               type="search"
               value={search}
@@ -368,6 +402,11 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
       {/* Documents Table */}
       {visibleDocs.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-theme-border-strong bg-theme-surface px-6 py-12 text-center text-theme-text">
+          {USE_AUTHENTIC_FORMAT_ICONS && (
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-theme-soft/80 ring-1 ring-inset ring-theme-border/60">
+              <ToolGlyph kind="documents" className="h-10 w-10" />
+            </div>
+          )}
           <h3 className="font-display text-base font-semibold text-theme-text">{t.documents.emptyTitle}</h3>
           <p className="mt-1 text-sm text-theme-muted">{t.documents.emptyDesc}</p>
         </div>
@@ -390,15 +429,20 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                   className="group bg-theme-surface text-theme-text transition-colors hover:bg-theme-soft focus-within:bg-theme-soft"
                 >
                   <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => onToggleFavorite(doc)}
                         aria-label={doc.favorite ? t.common.unfavorite : t.common.favorite}
-                        className="text-theme-muted transition-colors hover:text-theme-accent"
+                        className={`transition-colors ${doc.favorite ? iconFgClass('amber') : 'text-theme-muted hover:text-amber-500'}`}
                       >
-                        <Star className={`h-4 w-4 ${doc.favorite ? 'fill-theme-accent text-theme-accent' : ''}`} />
+                        {USE_AUTHENTIC_FORMAT_ICONS && doc.favorite ? (
+                          <ToolGlyph kind="star-fav" className="h-4 w-4" />
+                        ) : (
+                          <Star className={`h-4 w-4 ${doc.favorite ? 'fill-current' : ''}`} />
+                        )}
                       </button>
+                      <DocumentTypeIcon doc={doc} size="md" chip />
                       <div className="min-w-0">
                         <button
                           type="button"
@@ -455,9 +499,13 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                           setTaggingDoc(doc);
                           setTagInputValue((doc.tags ?? []).join(', '));
                         }}
-                        className="rounded-lg p-1.5 text-theme-muted transition-colors hover:bg-theme-accent hover:text-theme-on-accent"
+                        className={`rounded-lg p-1.5 ${iconFgClass('teal')} transition-colors hover:bg-theme-soft`}
                       >
-                        <Tag className="h-3.5 w-3.5" />
+                        {USE_AUTHENTIC_FORMAT_ICONS ? (
+                          <ToolGlyph kind="tag" className="h-4 w-4" />
+                        ) : (
+                          <Tag className="h-3.5 w-3.5" />
+                        )}
                       </button>
                       <button
                         type="button"
@@ -466,7 +514,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                           setRenamingDoc(doc);
                           setRenameValue(doc.name);
                         }}
-                        className="rounded-lg p-1.5 text-theme-muted transition-colors hover:bg-theme-accent hover:text-theme-on-accent"
+                        className={`rounded-lg p-1.5 ${iconFgClass('orange')} transition-colors hover:bg-theme-soft`}
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
@@ -482,25 +530,37 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                           const result = await saveFileBlob(b, doc.name);
                           notifyDownloadResult(result, t, onToast);
                         }}
-                        className="rounded-lg p-1.5 text-theme-muted transition-colors hover:bg-theme-accent hover:text-theme-on-accent"
+                        className={`rounded-lg p-1.5 ${iconFgClass('blue')} transition-colors hover:bg-theme-soft`}
                       >
-                        <Download className="h-3.5 w-3.5" />
+                        {USE_AUTHENTIC_FORMAT_ICONS ? (
+                          <ToolGlyph kind="download" className="h-4 w-4" />
+                        ) : (
+                          <Download className="h-3.5 w-3.5" />
+                        )}
                       </button>
                       <button
                         type="button"
                         aria-label={`${t.common.share} ${doc.name}`}
                         onClick={() => handleShare(doc)}
-                        className="rounded-lg p-1.5 text-theme-muted transition-colors hover:bg-theme-accent hover:text-theme-on-accent"
+                        className={`rounded-lg p-1.5 ${iconFgClass('indigo')} transition-colors hover:bg-theme-soft`}
                       >
-                        <Share2 className="h-3.5 w-3.5" />
+                        {USE_AUTHENTIC_FORMAT_ICONS ? (
+                          <ToolGlyph kind="share" className="h-4 w-4" />
+                        ) : (
+                          <Share2 className="h-3.5 w-3.5" />
+                        )}
                       </button>
                       <button
                         type="button"
                         aria-label={`${t.common.delete} ${doc.name}`}
                         onClick={() => setDeletingDoc(doc)}
-                        className="rounded-lg p-1.5 text-theme-accent-text transition-colors hover:bg-theme-accent hover:text-theme-on-accent"
+                        className={`rounded-lg p-1.5 ${iconFgClass('rose')} transition-colors hover:bg-theme-soft`}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        {USE_AUTHENTIC_FORMAT_ICONS ? (
+                          <ToolGlyph kind="trash" className="h-4 w-4" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
                       </button>
                     </div>
                   </td>

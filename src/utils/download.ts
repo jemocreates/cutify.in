@@ -34,6 +34,7 @@ export interface DownloadPlatformDeps {
     directory: Directory;
     recursive?: boolean;
   }) => Promise<{ uri?: string }>;
+  stat?: (options: { path: string; directory: Directory }) => Promise<unknown>;
   getUri: (options: { path: string; directory: Directory }) => Promise<{ uri: string }>;
   share: (options: {
     title?: string;
@@ -59,6 +60,11 @@ const MIME_BY_EXT: Record<string, string> = {
   '.zip': 'application/zip',
   '.txt': 'text/plain',
   '.csv': 'text/csv',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.md': 'text/markdown',
+  '.html': 'text/html',
   '.json': 'application/json',
   '.pkvault': 'application/octet-stream',
 };
@@ -74,6 +80,11 @@ const EXT_BY_MIME: Record<string, string> = {
   'application/zip': '.zip',
   'text/plain': '.txt',
   'text/csv': '.csv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+  'text/markdown': '.md',
+  'text/html': '.html',
   'application/json': '.json',
 };
 
@@ -199,6 +210,7 @@ const defaultDeps: DownloadPlatformDeps = {
   checkPermissions: () => Filesystem.checkPermissions(),
   requestPermissions: () => Filesystem.requestPermissions(),
   writeFile: (options) => Filesystem.writeFile(options),
+  stat: (options) => Filesystem.stat(options),
   getUri: (options) => Filesystem.getUri(options),
   share: (options) => Share.share(options),
   canWebShareFiles: (files) =>
@@ -209,6 +221,49 @@ const defaultDeps: DownloadPlatformDeps = {
   webShare: (data) => navigator.share(data),
   webDownload: triggerWebAnchorDownload,
 };
+
+/**
+ * Generates a collision-free filename inside Android Documents/<dirName>/ using stat().
+ * Falls back to the original safeName if stat() is unavailable or the file does not exist.
+ */
+export async function resolveUniqueNativeFileName(
+  dirName: string,
+  safeName: string,
+  deps: Pick<DownloadPlatformDeps, 'stat'>
+): Promise<string> {
+  if (!deps.stat) return safeName;
+
+  const exists = async (candidate: string): Promise<boolean> => {
+    try {
+      await deps.stat!({
+        path: `${dirName}/${candidate}`,
+        directory: Directory.Documents,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  if (!(await exists(safeName))) {
+    return safeName;
+  }
+
+  const dotIdx = safeName.lastIndexOf('.');
+  const hasExt = dotIdx > 0 && dotIdx < safeName.length - 1;
+  const stem = hasExt ? safeName.slice(0, dotIdx) : safeName;
+  const ext = hasExt ? safeName.slice(dotIdx) : '';
+
+  for (let i = 1; i <= 99; i++) {
+    const candidate = `${stem} (${i})${ext}`;
+    if (!(await exists(candidate))) {
+      return candidate;
+    }
+  }
+
+  const stamp = Date.now().toString(36);
+  return `${stem}-${stamp}${ext}`;
+}
 
 async function writeToCacheAndShare(
   base64Data: string,
@@ -295,7 +350,8 @@ export async function saveFileBlob(
         }
       }
 
-      const publicPath = `${dirName}/${safeName}`;
+      const uniqueName = await resolveUniqueNativeFileName(dirName, safeName, deps);
+      const publicPath = `${dirName}/${uniqueName}`;
       try {
         const res = await deps.writeFile({
           path: publicPath,
@@ -306,14 +362,14 @@ export async function saveFileBlob(
         return {
           ok: true,
           method: 'native-saved',
-          fileName: safeName,
+          fileName: uniqueName,
           location: `Documents/${publicPath}`,
           uri: res?.uri,
         };
       } catch {
         // Fallback for Android 10 scoped-storage restrictions or external file conflicts:
         // write to app Cache and open the native Share sheet so user can save/open immediately.
-        return await writeToCacheAndShare(base64Data, safeName, dialogTitle, deps);
+        return await writeToCacheAndShare(base64Data, uniqueName, dialogTitle, deps);
       }
     } catch (err) {
       return {

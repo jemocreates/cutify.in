@@ -15,6 +15,9 @@ import { formatBytes } from '../utils/helpers';
 import { loadImageFromBlob } from '../utils/imageProcessor';
 import { notifyDownloadResult, saveFileBlob } from '../utils/download';
 import { getDocumentBlob } from '../utils/storage';
+import { iconFgClass } from '../theme/iconColors';
+import { USE_AUTHENTIC_FORMAT_ICONS } from './FileFormatGlyph';
+import { ToolGlyph } from './ToolGlyph';
 
 interface BlurBox {
   xPct: number;
@@ -26,6 +29,7 @@ interface BlurBox {
 interface ImageEditorToolProps {
   t: TranslationStrings;
   documents: DocumentItem[];
+  initialFile?: { key: number; name: string; blob: Blob } | null;
   onSaveOutput: (blob: Blob, name: string, kind: DocumentItem['kind']) => Promise<void>;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
 }
@@ -33,6 +37,7 @@ interface ImageEditorToolProps {
 export const ImageEditorTool: React.FC<ImageEditorToolProps> = ({
   t,
   documents,
+  initialFile = null,
   onSaveOutput,
   onToast,
 }) => {
@@ -78,6 +83,7 @@ export const ImageEditorTool: React.FC<ImageEditorToolProps> = ({
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastInitialFileKeyRef = useRef<number | null>(null);
 
   const imageDocs = documents.filter(
     (d) => d.kind === 'image' || d.kind === 'photo' || d.kind === 'scan'
@@ -135,6 +141,12 @@ export const ImageEditorTool: React.FC<ImageEditorToolProps> = ({
     if (!blob) return;
     await loadSelectedImage(blob, doc.name);
   };
+
+  useEffect(() => {
+    if (!initialFile || lastInitialFileKeyRef.current === initialFile.key) return;
+    lastInitialFileKeyRef.current = initialFile.key;
+    void loadSelectedImage(initialFile.blob, initialFile.name);
+  }, [initialFile]);
 
   // Sync target dimensions whenever rotation or crop changes
   useEffect(() => {
@@ -349,7 +361,11 @@ export const ImageEditorTool: React.FC<ImageEditorToolProps> = ({
             onClick={() => fileInputRef.current?.click()}
             className="cutify-tool-interactive flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-xl bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy hover:bg-theme-navy-hover"
           >
-            <Upload className="h-3.5 w-3.5" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
+            ) : (
+              <Upload className="h-3.5 w-3.5" />
+            )}
             {t.common.uploadFile}
           </button>
           {imageDocs.length > 0 && (
@@ -397,7 +413,11 @@ export const ImageEditorTool: React.FC<ImageEditorToolProps> = ({
                       : 'border-theme-border bg-theme-soft text-theme-text hover:border-theme-border-strong'
                   }`}
                 >
-                  <ShieldAlert className="h-3.5 w-3.5" />
+                  {USE_AUTHENTIC_FORMAT_ICONS ? (
+                    <ToolGlyph kind="security-shield" className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <ShieldAlert className={`h-3.5 w-3.5 ${blurMode ? '' : iconFgClass('green')}`} />
+                  )}
                   {blurMode ? 'Drawing Blur Box' : 'Blur Region'}
                 </button>
                 {blurBoxes.length > 0 && (
@@ -406,7 +426,11 @@ export const ImageEditorTool: React.FC<ImageEditorToolProps> = ({
                     onClick={() => setBlurBoxes((prev) => prev.slice(0, -1))}
                     className="flex min-h-[36px] items-center gap-1 rounded-lg border border-theme-border bg-theme-soft px-2.5 py-1.5 text-xs font-medium text-theme-text hover:border-theme-border-strong"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    {USE_AUTHENTIC_FORMAT_ICONS ? (
+                      <ToolGlyph kind="trash" className="h-4 w-4 shrink-0" />
+                    ) : (
+                      <Trash2 className={`h-3.5 w-3.5 ${iconFgClass('rose')}`} />
+                    )}
                     Undo Blur ({blurBoxes.length})
                   </button>
                 )}
@@ -667,7 +691,11 @@ export const ImageEditorTool: React.FC<ImageEditorToolProps> = ({
               }}
               className="flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent hover:bg-theme-accent-hover"
             >
-              <Download className="h-3.5 w-3.5" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="download" className="h-4 w-4 shrink-0" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
               {t.common.download}
             </button>
           </div>

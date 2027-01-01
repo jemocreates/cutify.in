@@ -46,6 +46,19 @@ import {
   getHubToolById,
 } from '../data/toolsHubCatalog';
 import { TranslationStrings } from '../i18n/translations';
+import { toolCardTouchProps } from '../utils/touchFeedback';
+import {
+  HUB_CATEGORY_TONE,
+  getToolIconTone,
+  iconChipClass,
+  iconFgClass,
+} from '../theme/iconColors';
+import {
+  USE_AUTHENTIC_FORMAT_ICONS,
+  renderCategoryGlyph,
+  renderToolGlyph,
+} from './AppIconRegistry';
+import { ToolGlyph } from './ToolGlyph';
 
 const HUB_ICON_MAP: Record<string, React.ReactNode> = {
   ArrowLeftRight: <ArrowLeftRight className="h-[22px] w-[22px]" strokeWidth={1.6} />,
@@ -92,6 +105,8 @@ interface AllToolsHubProps {
   recentIds: string[];
   onToggleFavorite: (toolId: string) => void;
   onOpenTool: (entry: HubToolEntry) => void;
+  activePdfName?: string | null;
+  onClearActivePdf?: () => void;
 }
 
 export const AllToolsHub: React.FC<AllToolsHubProps> = ({
@@ -101,6 +116,8 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
   recentIds,
   onToggleFavorite,
   onOpenTool,
+  activePdfName = null,
+  onClearActivePdf,
 }) => {
   const [search, setSearch] = useState('');
 
@@ -150,6 +167,10 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
   const renderToolItem = (entry: HubToolEntry, keyPrefix: string) => {
     const copy = entry.getCopy(t);
     const isFav = favoriteIds.includes(entry.id);
+    const tone = getToolIconTone(entry.id);
+    const authenticGlyph = USE_AUTHENTIC_FORMAT_ICONS
+      ? renderToolGlyph(entry.id, 'h-9 w-9 drop-shadow-xs')
+      : null;
     const icon = HUB_ICON_MAP[entry.icon] ?? (
       <Wrench className="h-[22px] w-[22px]" strokeWidth={1.6} />
     );
@@ -164,16 +185,25 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
           onClick={() => onOpenTool(entry)}
           title={copy.desc}
           aria-label={`${copy.name} — ${copy.desc}`}
-          className="flex w-full flex-col items-center justify-start gap-2 rounded-xl px-2 py-3 text-center text-theme-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-border-strong"
+          {...toolCardTouchProps}
+          className="cutify-tool-card-hub flex w-full flex-col items-center justify-start gap-2.5 rounded-xl px-2 py-3 text-center text-theme-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-border-strong"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center text-theme-text group-hover:text-white">
-            {icon}
-          </span>
-          <span className="text-xs font-medium leading-snug text-theme-text group-hover:text-white">
+          {authenticGlyph ? (
+            <span className="cutify-hub-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-theme-soft/75 p-1 ring-1 ring-inset ring-theme-border/60 transition-transform duration-150 group-hover:scale-105 group-hover:bg-white/95">
+              {authenticGlyph}
+            </span>
+          ) : (
+            <span
+              className={`cutify-hub-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconChipClass(tone)}`}
+            >
+              {icon}
+            </span>
+          )}
+          <span className="cutify-hub-label text-xs font-medium leading-snug text-theme-text group-hover:text-white">
             {copy.name}
           </span>
           {entry.availability === 'online' && (
-            <span className="text-[10px] leading-none text-theme-muted group-hover:text-white/80">
+            <span className="cutify-hub-tag text-[10px] leading-none text-theme-muted group-hover:text-white/80">
               {t.toolsHub.onlineOnlyTag}
             </span>
           )}
@@ -186,7 +216,7 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
           aria-label={isFav ? t.toolsHub.removeFavorite : t.toolsHub.addFavorite}
           className={`absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-md focus-visible:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-theme-border-strong ${
             isFav
-              ? 'text-theme-text opacity-100'
+              ? `${iconFgClass('amber')} opacity-100`
               : 'text-theme-muted opacity-0 group-hover:opacity-100 hover:text-theme-text'
           }`}
         >
@@ -217,12 +247,38 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
           </p>
         </div>
 
+        {activePdfName && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-theme-border bg-theme-surface px-3 py-2 text-xs">
+            <div className="flex min-w-0 items-center gap-2">
+              <FileText className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+              <span className="shrink-0 text-theme-muted">{t.viewer.activePdfReady}</span>
+              <span className="truncate font-semibold text-theme-text">{activePdfName}</span>
+            </div>
+            {onClearActivePdf && (
+              <button
+                type="button"
+                onClick={onClearActivePdf}
+                aria-label={t.common.close}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-theme-muted hover:bg-theme-soft hover:text-theme-text"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="relative">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted"
-            strokeWidth={1.75}
-          />
+          {USE_AUTHENTIC_FORMAT_ICONS ? (
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
+              <ToolGlyph kind="search" className="h-[18px] w-[18px]" />
+            </span>
+          ) : (
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted"
+              strokeWidth={1.75}
+            />
+          )}
           <input
             type="search"
             value={search}
@@ -256,8 +312,13 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
             <section className="space-y-4" aria-labelledby="hub-favorites-heading">
               <h3
                 id="hub-favorites-heading"
-                className="font-display text-lg font-bold uppercase tracking-wide text-theme-text sm:text-xl"
+                className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-wide text-theme-text sm:text-xl"
               >
+                {USE_AUTHENTIC_FORMAT_ICONS ? (
+                  <ToolGlyph kind="star-fav" className="h-5 w-5" />
+                ) : (
+                  <Star className={`h-4 w-4 fill-current ${iconFgClass('amber')}`} strokeWidth={1.8} />
+                )}
                 {t.toolsHub.favoritesTitle}
               </h3>
               {renderToolGrid(favoriteTools, 'fav')}
@@ -282,8 +343,17 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
             <section key={cat} aria-labelledby={`hub-cat-${cat}`} className="space-y-4">
               <h3
                 id={`hub-cat-${cat}`}
-                className="font-display text-lg font-bold uppercase tracking-wide text-theme-text sm:text-xl"
+                className="flex items-center gap-2.5 font-display text-lg font-bold uppercase tracking-wide text-theme-text sm:text-xl"
               >
+                {USE_AUTHENTIC_FORMAT_ICONS ? (
+                  renderCategoryGlyph(cat, 'h-6 w-6 shrink-0')
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className={`h-2.5 w-2.5 rounded-full ${iconFgClass(HUB_CATEGORY_TONE[cat])}`}
+                    style={{ backgroundColor: 'currentColor' }}
+                  />
+                )}
                 {t.toolsHub.categories[cat]}
               </h3>
               {renderToolGrid(entries, cat)}

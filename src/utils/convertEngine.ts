@@ -12,7 +12,7 @@ import PptxGenJS from 'pptxgenjs';
 import { PDFDocument } from 'pdf-lib';
 import {
   bundleImagesToZip,
-  openPdfJsDocument,
+  openPdfJsDocumentWithCleanup,
   renderPdfPageToCanvas,
   renderPdfToImages,
 } from './pdfTools';
@@ -313,7 +313,9 @@ async function extractStructuredPdfPages(
   onProgress?: (pct: number) => void,
   progressMax = 65
 ) {
-  const pdfJs = await openPdfJsDocument(new Uint8Array(await blob.arrayBuffer()));
+  const { doc: pdfJs, destroy } = await openPdfJsDocumentWithCleanup(
+    new Uint8Array(await blob.arrayBuffer())
+  );
   const pages: Array<{
     pageNumber: number;
     width: number;
@@ -322,33 +324,38 @@ async function extractStructuredPdfPages(
     hasText: boolean;
   }> = [];
 
-  for (let i = 1; i <= pdfJs.numPages; i++) {
-    const page = await pdfJs.getPage(i);
-    const vp = page.getViewport({ scale: 1 });
-    const tc = await page.getTextContent();
-    const mapped: PdfTextItemInput[] = (tc.items as any[])
-      .filter((it) => typeof it?.str === 'string' && it.str.length > 0)
-      .map((it) => ({
-        str: it.str,
-        x: Number(it.transform?.[4] ?? 0),
-        y: Number(it.transform?.[5] ?? 0),
-        width: Number(it.width ?? 0),
-        height: Number(Math.abs(it.height || it.transform?.[3] || 10)),
-        fontName: typeof it.fontName === 'string' ? it.fontName : undefined,
-      }));
-    const lines = groupPdfTextIntoLines(mapped);
-    pages.push({
-      pageNumber: i,
-      width: vp.width,
-      height: vp.height,
-      lines,
-      hasText: lines.length > 0,
-    });
-    onProgress?.(Math.round((i / pdfJs.numPages) * progressMax));
-    await yieldToUi();
+  try {
+    for (let i = 1; i <= pdfJs.numPages; i++) {
+      const page = await pdfJs.getPage(i);
+      const vp = page.getViewport({ scale: 1 });
+      const tc = await page.getTextContent();
+      const mapped: PdfTextItemInput[] = (tc.items as any[])
+        .filter((it) => typeof it?.str === 'string' && it.str.length > 0)
+        .map((it) => ({
+          str: it.str,
+          x: Number(it.transform?.[4] ?? 0),
+          y: Number(it.transform?.[5] ?? 0),
+          width: Number(it.width ?? 0),
+          height: Number(Math.abs(it.height || it.transform?.[3] || 10)),
+          fontName: typeof it.fontName === 'string' ? it.fontName : undefined,
+        }));
+      const lines = groupPdfTextIntoLines(mapped);
+      pages.push({
+        pageNumber: i,
+        width: vp.width,
+        height: vp.height,
+        lines,
+        hasText: lines.length > 0,
+      });
+      onProgress?.(Math.round((i / pdfJs.numPages) * progressMax));
+      await yieldToUi();
+    }
+  } catch (err) {
+    await destroy();
+    throw err;
   }
 
-  return { pdfJs, pages };
+  return { pdfJs, pages, destroy };
 }
 
 function getMedianBodyHeight(pages: Array<{ lines: ReconstructedLine[] }>): number {
@@ -380,7 +387,8 @@ async function convertPdfToDocx(
   onProgress?: (pct: number) => void
 ): Promise<ConvertResult> {
   const start = performance.now();
-  const { pdfJs, pages } = await extractStructuredPdfPages(blob, onProgress, 55);
+  const { pdfJs, pages, destroy } = await extractStructuredPdfPages(blob, onProgress, 55);
+  try {
   const bodyHeight = getMedianBodyHeight(pages);
 
   const children: Paragraph[] = [];
@@ -489,6 +497,9 @@ async function convertPdfToDocx(
     warningCodes,
     durationMs: Math.round(performance.now() - start),
   };
+  } finally {
+    await destroy();
+  }
 }
 
 // ── PDF → Excel (.xlsx) ──────────────────────────────────────────────────────
@@ -498,7 +509,8 @@ async function convertPdfToXlsx(
   onProgress?: (pct: number) => void
 ): Promise<ConvertResult> {
   const start = performance.now();
-  const { pages } = await extractStructuredPdfPages(blob, onProgress, 70);
+  const { pages, destroy } = await extractStructuredPdfPages(blob, onProgress, 70);
+  await destroy();
   const wb = XLSX.utils.book_new();
   const warningCodes: ConvertResult['warningCodes'] = [];
   let pagesWithData = 0;
@@ -568,7 +580,8 @@ async function convertPdfToPptx(
 ): Promise<ConvertResult> {
   const start = performance.now();
   const pptxMode = options.pptxMode || 'editable';
-  const { pdfJs, pages } = await extractStructuredPdfPages(blob, onProgress, 40);
+  const { pdfJs, pages, destroy } = await extractStructuredPdfPages(blob, onProgress, 40);
+  try {
 
   const first = pages[0];
   const slideW = first ? Math.max(4, Math.min(13.33, first.width / 72)) : 10;
@@ -646,6 +659,9 @@ async function convertPdfToPptx(
     warningCodes,
     durationMs: Math.round(performance.now() - start),
   };
+  } finally {
+    await destroy();
+  }
 }
 
 // ── PDF → JPG / PNG ──────────────────────────────────────────────────────────

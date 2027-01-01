@@ -7,6 +7,7 @@ import {
   DownloadPlatformDeps,
   notifyDownloadResult,
   resolveMimeType,
+  resolveUniqueNativeFileName,
   sanitizeDownloadFileName,
   saveFileBlob,
   shareFileBlob,
@@ -238,4 +239,37 @@ test('notifyDownloadResult emits localized English and Tamil success notificatio
   );
   assert.ok(taMessages[0]?.includes('Documents/Cutify/a.pdf'));
   assert.ok(/[\u0B80-\u0BFF]/.test(taMessages[0] || ''));
+});
+
+test('resolveUniqueNativeFileName avoids overwriting existing Android Documents exports', async () => {
+  const existing = new Set(['Cutify/report.pdf', 'Cutify/report (1).pdf']);
+  const { deps } = createMockDeps({
+    isNative: () => true,
+    getPlatform: () => 'android',
+    stat: async ({ path }) => {
+      if (existing.has(path)) {
+        return {
+          type: 'file',
+          size: 100,
+          ctime: 1,
+          mtime: 1,
+          uri: `file:///Documents/${path}`,
+        };
+      }
+      throw new Error('File does not exist');
+    },
+  });
+
+  const unique = await resolveUniqueNativeFileName('Cutify', 'report.pdf', deps);
+  assert.equal(unique, 'report (2).pdf');
+
+  const saved = await saveFileBlob(
+    new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+    'report.pdf',
+    {},
+    deps
+  );
+  assert.equal(saved.ok, true);
+  assert.equal(saved.fileName, 'report (2).pdf');
+  assert.equal(saved.location, 'Documents/Cutify/report (2).pdf');
 });

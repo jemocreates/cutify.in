@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
+import type { PluginListenerHandle } from '@capacitor/core';
 import {
   AppSettings,
   AppView,
@@ -16,6 +17,7 @@ import {
   clearAllLocalData,
   deleteDocument,
   deleteFolder,
+  getDocument,
   getDocumentBlob,
   listDocuments,
   listFolders,
@@ -33,7 +35,7 @@ import { HomeDashboard } from './components/HomeDashboard';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
 import { PdfToolsView } from './components/PdfToolsView';
 import { AllToolsHub } from './components/AllToolsHub';
-import { PdfViewer } from './components/PdfViewer';
+import { FileViewer } from './components/FileViewer';
 import { DocumentManager } from './components/DocumentManager';
 import { SettingsView } from './components/SettingsView';
 import { applyThemeTokens } from './theme/tokens';
@@ -55,25 +57,16 @@ import {
 import { PdfToolId } from './types';
 import { ConversionId } from './utils/convertEngine';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import {
+  ActiveToolLaunch,
+  CutifyHistoryState,
+  handleHardwareBackAction,
+  resolveViewerDocForPopState,
+} from './utils/navigation';
+import { subscribeToOpenWithFiles } from './utils/openWith';
+import { isPhase1Viewable, resolveFileType } from './utils/fileTypes';
 
-interface ActiveToolLaunch {
-  key: number;
-  toolId: PdfToolId;
-  compressMode?: CompressFocusMode;
-  conversionId?: ConversionId;
-}
-
-export interface CutifyHistoryState {
-  view: AppView;
-  toolLaunch?: {
-    toolId: PdfToolId;
-    compressMode?: CompressFocusMode;
-    conversionId?: ConversionId;
-  } | null;
-  scannerKind?: ScannerKind;
-  docId?: string | null;
-  idx: number;
-}
+export type { ActiveToolLaunch, CutifyHistoryState };
 
 function getInitialNavState(): CutifyHistoryState {
   try {
@@ -115,6 +108,7 @@ export default function App() {
   const historyIdxRef = useRef<number>(initialNav.idx);
   const activeViewRef = useRef<AppView>(activeView);
   const activeToolLaunchRef = useRef<ActiveToolLaunch | null>(activeToolLaunch);
+  const scannerKindRef = useRef<ScannerKind>(scannerKind);
 
   useEffect(() => {
     activeViewRef.current = activeView;
@@ -123,6 +117,10 @@ export default function App() {
   useEffect(() => {
     activeToolLaunchRef.current = activeToolLaunch;
   }, [activeToolLaunch]);
+
+  useEffect(() => {
+    scannerKindRef.current = scannerKind;
+  }, [scannerKind]);
 
   const visibleToolCount = filterVisibleCatalog(ALL_TOOLS_CATALOG, isOnline).length;
 
@@ -139,6 +137,39 @@ export default function App() {
 
   const [viewerDoc, setViewerDoc] = useState<DocumentItem | null>(null);
   const [viewerBlob, setViewerBlob] = useState<Blob | null>(null);
+  const [incomingImageFile, setIncomingImageFile] = useState<{
+    key: number;
+    name: string;
+    blob: Blob;
+  } | null>(null);
+  const [incomingPdfFile, setIncomingPdfFile] = useState<{
+    key: number;
+    name: string;
+    blob: Blob;
+    pageCount?: number;
+  } | null>(null);
+  const [pendingDiscardAction, setPendingDiscardAction] = useState<(() => void) | null>(null);
+
+  const documentsRef = useRef<DocumentItem[]>([]);
+  const viewerDirtyRef = useRef<boolean>(false);
+  const popStateSeqRef = useRef<number>(0);
+  const didRestoreInitialDocRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    documentsRef.current = documents;
+  }, [documents]);
+
+  const handleViewerDirtyChange = useCallback((dirty: boolean) => {
+    viewerDirtyRef.current = dirty;
+  }, []);
+
+  const requestWithUnsavedGuard = useCallback((action: () => void) => {
+    if (activeViewRef.current === 'viewer' && viewerDirtyRef.current) {
+      setPendingDiscardAction(() => action);
+      return;
+    }
+    action();
+  }, []);
 
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'success' | 'error' } | null>(
     null
@@ -186,8 +217,9 @@ export default function App() {
       setFolders(dirs);
       setRecoverableSession(session);
 
-      // Restore active document if page was refreshed on viewer
-      if (initialNav.view === 'viewer' && initialNav.docId) {
+      // Restore active document once on initial refresh when landing directly on viewer
+      if (!didRestoreInitialDocRef.current && initialNav.view === 'viewer' && initialNav.docId) {
+        didRestoreInitialDocRef.current = true;
         const docMatch = docs.find((d) => d.id === initialNav.docId);
         if (docMatch) {
           setViewerDoc(docMatch);
@@ -219,10 +251,14 @@ export default function App() {
       extractedText?: string
     ): Promise<DocumentItem> => {
       const contentHash = await computeBlobHash(blob);
+      const resolvedMime =
+        blob.type && blob.type !== 'application/octet-stream'
+          ? blob.type
+          : resolveFileType(name, blob.type).mimeType;
       const doc: DocumentItem = {
         id: generateId('doc'),
         name,
-        mimeType: blob.type || 'application/octet-stream',
+        mimeType: resolvedMime || 'application/octet-stream',
         kind,
         size: blob.size,
         pageCount,
@@ -297,7 +333,7 @@ export default function App() {
     setDocuments((prev) =>
       prev.map((d) => (d.id === doc.id ? { ...d, lastOpenedAt: Date.now() } : d))
     );
-    if (doc.kind === 'pdf' || doc.mimeType === 'application/pdf') {
+    if (isPhase1Viewable(doc)) {
       setViewerDoc(doc);
       setViewerBlob(blob);
       pushNavigationState({
@@ -307,7 +343,7 @@ export default function App() {
       });
       setActiveView('viewer');
     } else {
-      // Save/download non-PDF blobs using the centralized cross-platform handler
+      // Save/download non-viewer blobs using the centralized cross-platform handler
       const result = await saveFileBlob(blob, doc.name);
       notifyDownloadResult(result, t, showToast);
     }
@@ -436,23 +472,27 @@ export default function App() {
         return;
       }
 
-      if (view === 'tools') {
-        setActiveToolLaunch(null);
-      }
-      const hubId = resolveHubIdForView(view);
-      if (hubId) {
-        markRecentTool(hubId);
-      }
+      const executeNavigate = () => {
+        if (view === 'tools') {
+          setActiveToolLaunch(null);
+        }
+        const hubId = resolveHubIdForView(view);
+        if (hubId) {
+          markRecentTool(hubId);
+        }
 
-      pushNavigationState({
-        view,
-        toolLaunch: null,
-        scannerKind: view === 'scanner' ? scannerKind : undefined,
-      });
-      setActiveView(view);
-      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        pushNavigationState({
+          view,
+          toolLaunch: null,
+          scannerKind: view === 'scanner' ? scannerKindRef.current : undefined,
+        });
+        setActiveView(view);
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      };
+
+      requestWithUnsavedGuard(executeNavigate);
     },
-    [handleBackToHub, markRecentTool, pushNavigationState, scannerKind]
+    [handleBackToHub, markRecentTool, pushNavigationState, requestWithUnsavedGuard]
   );
 
   // Ensure initial history state is valid CutifyHistoryState
@@ -503,16 +543,22 @@ export default function App() {
         setScannerKind(state.scannerKind);
       }
 
-      if (state.view === 'viewer' && state.docId) {
-        const docId = state.docId;
-        getDocumentBlob(docId)
-          .then((blob) => {
-            if (blob) {
-              setViewerBlob(blob);
-              setViewerDoc((prev) => (prev?.id === docId ? prev : null));
-            }
-          })
-          .catch(() => {});
+      if (state.view === 'viewer') {
+        const seq = ++popStateSeqRef.current;
+        const targetDocId = state.docId ?? null;
+        void resolveViewerDocForPopState({
+          docId: targetDocId,
+          findInMemory: (id) => documentsRef.current.find((d) => d.id === id),
+          fetchDoc: getDocument,
+          fetchBlob: getDocumentBlob,
+          isStillCurrent: () => seq === popStateSeqRef.current,
+          onResolve: (doc, blob) => {
+            setViewerDoc(doc);
+            setViewerBlob(blob);
+          },
+        }).catch(() => {});
+      } else {
+        popStateSeqRef.current += 1;
       }
 
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -524,76 +570,131 @@ export default function App() {
     };
   }, []);
 
-  // Android hardware back button integration via Capacitor App plugin (if present)
+  // Android hardware back button integration using official Capacitor App plugin
   useEffect(() => {
-    let removeListener: (() => void) | null = null;
+    let listenerHandle: PluginListenerHandle | null = null;
+    let isMounted = true;
 
-    try {
-      if (Capacitor.isPluginAvailable('App')) {
-        const appPlugin = (
-          Capacitor as unknown as {
-            Plugins?: {
-              App?: {
-                addListener: (
-                  eventName: 'backButton',
-                  listenerFunc: (data: { canGoBack: boolean }) => void
-                ) => Promise<{ remove: () => void }> | { remove: () => void };
-                exitApp?: () => Promise<void> | void;
-              };
-            };
+    const registerBackButton = async () => {
+      try {
+        const handle = await CapApp.addListener('backButton', () => {
+          if (activeViewRef.current === 'viewer' && viewerDirtyRef.current) {
+            setPendingDiscardAction(() => () => {
+              viewerDirtyRef.current = false;
+              handleHardwareBackAction({
+                getActiveView: () => activeViewRef.current,
+                getActiveTool: () => activeToolLaunchRef.current,
+                getHistoryIndex: () => historyIdxRef.current,
+                goBack: () => {
+                  window.history.back();
+                },
+                closeToolToHub: handleBackToHub,
+                goToHome: () => {
+                  handleNavigate('home');
+                },
+                exitApp: () => {
+                  try {
+                    CapApp.exitApp();
+                  } catch (err) {
+                    console.warn('Capacitor App.exitApp call failed:', err);
+                  }
+                },
+              });
+            });
+            return;
           }
-        ).Plugins?.App;
 
-        if (appPlugin && typeof appPlugin.addListener === 'function') {
-          const handleResult = appPlugin.addListener('backButton', () => {
-            const currentTool = activeToolLaunchRef.current;
-            const currentView = activeViewRef.current;
-            const currentIdx = historyIdxRef.current;
-
-            if (currentTool !== null) {
-              // Return from active tool to Tools Hub
-              handleBackToHub();
-            } else if (currentView !== 'home') {
-              // Return to previous screen
-              if (currentIdx > 0) {
-                window.history.back();
-              } else {
-                handleNavigate('home');
+          handleHardwareBackAction({
+            getActiveView: () => activeViewRef.current,
+            getActiveTool: () => activeToolLaunchRef.current,
+            getHistoryIndex: () => historyIdxRef.current,
+            goBack: () => {
+              window.history.back();
+            },
+            closeToolToHub: handleBackToHub,
+            goToHome: () => {
+              handleNavigate('home');
+            },
+            exitApp: () => {
+              try {
+                CapApp.exitApp();
+              } catch (err) {
+                console.warn('Capacitor App.exitApp call failed:', err);
               }
-            } else {
-              // Already on Home screen at root: exit app
-              if (typeof appPlugin.exitApp === 'function') {
-                appPlugin.exitApp();
-              }
-            }
+            },
           });
+        });
 
-          if (handleResult && typeof (handleResult as any).then === 'function') {
-            (handleResult as Promise<{ remove: () => void }>)
-              .then((handle) => {
-                if (handle && typeof handle.remove === 'function') {
-                  removeListener = () => handle.remove();
-                }
-              })
-              .catch(() => {});
-          } else if (
-            handleResult &&
-            typeof (handleResult as { remove: () => void }).remove === 'function'
-          ) {
-            removeListener = () => (handleResult as { remove: () => void }).remove();
-          }
+        if (!isMounted) {
+          handle.remove();
+        } else {
+          listenerHandle = handle;
         }
+      } catch (err) {
+        console.warn('Capacitor App backButton listener registration skipped:', err);
       }
-    } catch (err) {
-      console.warn('Capacitor App backButton listener registration skipped:', err);
-    }
+    };
+
+    registerBackButton();
 
     return () => {
-      if (removeListener) {
-        removeListener();
+      isMounted = false;
+      if (listenerHandle) {
+        listenerHandle.remove();
       }
     };
   }, [handleBackToHub, handleNavigate]);
+
+  // Android native Open With / ACTION_VIEW file association handler (cold launch + onNewIntent)
+  useEffect(() => {
+    return subscribeToOpenWithFiles({
+      onFile: async (file) => {
+        try {
+          if (file.target === 'pdf-viewer') {
+            const pageCount = await getPdfPageCount(file.blob).catch(() => undefined);
+            const saved = await storeBlobAsDocument(
+              file.blob,
+              file.name,
+              'pdf',
+              'imported',
+              null,
+              pageCount
+            );
+            setViewerDoc(saved);
+            setViewerBlob(file.blob);
+            pushNavigationState({
+              view: 'viewer',
+              docId: saved.id,
+              toolLaunch: null,
+            });
+            setActiveView('viewer');
+            window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+            return;
+          }
+
+          await storeBlobAsDocument(file.blob, file.name, 'image', 'imported', null);
+          const launchKey = Date.now();
+          setIncomingImageFile({ key: launchKey, name: file.name, blob: file.blob });
+          const launch = { toolId: 'image-editor' as PdfToolId };
+          pushNavigationState({
+            view: 'tools',
+            toolLaunch: launch,
+          });
+          setActiveToolLaunch({ ...launch, key: launchKey });
+          setActiveView('tools');
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        } catch {
+          showToast(t.common.error, 'error');
+        }
+      },
+      onError: (reason) => {
+        showToast(
+          reason === 'unsupported' ? t.common.noResults : t.common.error,
+          'error'
+        );
+      },
+    });
+  }, [pushNavigationState, showToast, storeBlobAsDocument, t.common.error, t.common.noResults]);
 
   return (
     <Layout
@@ -653,6 +754,10 @@ export default function App() {
             initialTool={activeToolLaunch.toolId}
             initialCompressMode={activeToolLaunch.compressMode}
             initialConversion={activeToolLaunch.conversionId}
+            initialImageFile={
+              activeToolLaunch.toolId === 'image-editor' ? incomingImageFile : null
+            }
+            initialPdfFile={incomingPdfFile}
             onBackToHub={handleBackToHub}
             onToolOpen={(toolId) => markRecentTool(resolveHubIdForPdfTool(toolId))}
             onSaveOutput={async (blob, name, kind, pageCount, extractedText) => {
@@ -670,21 +775,101 @@ export default function App() {
             recentIds={toolsPrefs.recent}
             onToggleFavorite={handleToggleFavoriteTool}
             onOpenTool={handleOpenHubTool}
+            activePdfName={incomingPdfFile?.name ?? null}
+            onClearActivePdf={() => setIncomingPdfFile(null)}
           />
         ))}
 
       {activeView === 'viewer' && (
-        <PdfViewer
+        <FileViewer
           t={t}
+          locale={settings.locale}
+          documents={documents}
           activeDoc={viewerDoc}
           activeBlob={viewerBlob}
+          onDirtyChange={handleViewerDirtyChange}
+          onOpenDocument={async (doc) => {
+            const openAction = async () => {
+              const blob = await getDocumentBlob(doc.id);
+              if (!blob) {
+                showToast(t.common.error, 'error');
+                return;
+              }
+              const openedAt = Date.now();
+              await saveDocument({ ...doc, lastOpenedAt: openedAt });
+              setDocuments((prev) =>
+                prev.map((d) => (d.id === doc.id ? { ...d, lastOpenedAt: openedAt } : d))
+              );
+              setViewerDoc({ ...doc, lastOpenedAt: openedAt });
+              setViewerBlob(blob);
+              pushNavigationState({
+                view: 'viewer',
+                docId: doc.id,
+                toolLaunch: null,
+              });
+            };
+            requestWithUnsavedGuard(() => {
+              void openAction();
+            });
+          }}
           onLoadBlob={async (blob, name, saveToLibrary) => {
-            if (saveToLibrary) {
-              const pageCount = await getPdfPageCount(blob).catch(() => undefined);
-              const saved = await storeBlobAsDocument(blob, name, 'pdf', 'imported', null, pageCount);
-              setViewerDoc(saved);
-            }
-            setViewerBlob(blob);
+            const loadAction = async () => {
+              const info = resolveFileType(name, blob.type);
+              if (saveToLibrary) {
+                const pageCount =
+                  info.format === 'pdf'
+                    ? await getPdfPageCount(blob).catch(() => undefined)
+                    : undefined;
+                const normalizedBlob =
+                  blob.type && blob.type !== 'application/octet-stream'
+                    ? blob
+                    : new Blob([blob], { type: info.mimeType });
+                const saved = await storeBlobAsDocument(
+                  normalizedBlob,
+                  name,
+                  info.docKind,
+                  'imported',
+                  null,
+                  pageCount
+                );
+                setViewerDoc(saved);
+                setViewerBlob(normalizedBlob);
+                pushNavigationState({
+                  view: 'viewer',
+                  docId: saved.id,
+                  toolLaunch: null,
+                });
+              } else {
+                setViewerDoc({
+                  id: generateId('tmp'),
+                  name,
+                  mimeType:
+                    blob.type && blob.type !== 'application/octet-stream'
+                      ? blob.type
+                      : info.mimeType,
+                  kind: info.docKind,
+                  size: blob.size,
+                  folderId: null,
+                  favorite: false,
+                  createdAt: Date.now(),
+                  updatedAt: Date.now(),
+                  source: 'imported',
+                  contentHash: '',
+                });
+                setViewerBlob(blob);
+                pushNavigationState({
+                  view: 'viewer',
+                  docId: null,
+                  toolLaunch: null,
+                });
+              }
+            };
+            requestWithUnsavedGuard(() => {
+              void loadAction();
+            });
+          }}
+          onSaveCopyToLibrary={async (copyBlob, copyName, kind) => {
+            await storeBlobAsDocument(copyBlob, copyName, kind, 'tool', null);
           }}
           onUpdateBookmarks={async (docId: string, bookmarks: BookmarkEntry[]) => {
             const target = documents.find((d) => d.id === docId);
@@ -693,6 +878,17 @@ export default function App() {
             await saveDocument(updated);
             setViewerDoc(updated);
             await refreshLibrary();
+          }}
+          onOpenInPdfTools={(doc, blob) => {
+            if (blob) {
+              setIncomingPdfFile({
+                key: Date.now(),
+                name: doc?.name || 'document.pdf',
+                blob,
+                pageCount: doc?.pageCount,
+              });
+            }
+            handleNavigate('tools');
           }}
           onToast={showToast}
         />
@@ -707,13 +903,13 @@ export default function App() {
           onOpenDocument={handleOpenDocument}
           onImportFiles={async (picked, folderId) => {
             for (const f of picked) {
-              const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
-              const isImg = f.type.startsWith('image/');
-              const pageCount = isPdf ? await getPdfPageCount(f).catch(() => undefined) : undefined;
+              const info = resolveFileType(f.name, f.type);
+              const pageCount =
+                info.format === 'pdf' ? await getPdfPageCount(f).catch(() => undefined) : undefined;
               await storeBlobAsDocument(
                 f,
                 f.name,
-                isPdf ? 'pdf' : isImg ? 'image' : 'zip',
+                info.docKind,
                 'imported',
                 folderId,
                 pageCount
@@ -771,6 +967,46 @@ export default function App() {
             showToast(t.common.done, 'success');
           }}
         />
+      )}
+
+      {/* Unsaved Spreadsheet Changes Confirmation Modal */}
+      {pendingDiscardAction && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="unsaved-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xl">
+            <h3 id="unsaved-dialog-title" className="font-display text-base font-semibold text-theme-text">
+              {t.viewer.unsavedTitle}
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-theme-muted">
+              {t.viewer.unsavedMessage}
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDiscardAction(null)}
+                className="rounded-xl border border-theme-border bg-theme-soft px-3.5 py-2 text-xs font-medium text-theme-text hover:border-theme-accent"
+              >
+                {t.viewer.unsavedStay}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const action = pendingDiscardAction;
+                  setPendingDiscardAction(null);
+                  viewerDirtyRef.current = false;
+                  action();
+                }}
+                className="rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-rose-700"
+              >
+                {t.viewer.unsavedDiscard}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Subtle Toast Notification */}

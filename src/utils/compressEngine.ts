@@ -1,6 +1,6 @@
 import { PDFDocument } from 'pdf-lib';
 import UPNG from 'upng-js';
-import { openPdfJsDocument, renderPdfPageToCanvas } from './pdfTools';
+import { openPdfJsDocumentWithCleanup, renderPdfPageToCanvas } from './pdfTools';
 import { loadImageFromBlob } from './imageProcessor';
 
 export type CompressFormat = 'pdf' | 'jpeg' | 'png' | 'webp';
@@ -527,7 +527,8 @@ async function compressPdfFile(
   }
 
   // 2. Adaptive raster optimization (preserves exact page dimensions & orientation)
-  const pdfJs = await openPdfJsDocument(srcBytes);
+  const { doc: pdfJs, destroy } = await openPdfJsDocumentWithCleanup(srcBytes);
+  try {
   pageCount = pdfJs.numPages;
 
   const renderCandidate = async (
@@ -629,6 +630,9 @@ async function compressPdfFile(
     warnings,
     durationMs: Math.round(performance.now() - start),
   };
+  } finally {
+    await destroy();
+  }
 }
 
 export async function compressFile(

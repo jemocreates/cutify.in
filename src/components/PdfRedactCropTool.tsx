@@ -13,13 +13,16 @@ import { TranslationStrings } from '../i18n/translations';
 import {
   PdfRedactionBox,
   getPdfPageCount,
-  openPdfJsDocument,
+  openPdfJsDocumentWithCleanup,
   redactAndCropPdf,
   renderPdfPageToCanvas,
 } from '../utils/pdfTools';
 import { formatBytes } from '../utils/helpers';
 import { notifyDownloadResult, saveFileBlob } from '../utils/download';
 import { getDocumentBlob } from '../utils/storage';
+import { iconFgClass } from '../theme/iconColors';
+import { USE_AUTHENTIC_FORMAT_ICONS } from './FileFormatGlyph';
+import { ToolGlyph } from './ToolGlyph';
 
 interface PdfRedactCropToolProps {
   t: TranslationStrings;
@@ -31,6 +34,7 @@ interface PdfRedactCropToolProps {
     pageCount?: number
   ) => Promise<void>;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+  initialPdfFile?: { key: number; name: string; blob: Blob; pageCount?: number } | null;
 }
 
 export const PdfRedactCropTool: React.FC<PdfRedactCropToolProps> = ({
@@ -38,6 +42,7 @@ export const PdfRedactCropTool: React.FC<PdfRedactCropToolProps> = ({
   documents,
   onSaveOutput,
   onToast,
+  initialPdfFile = null,
 }) => {
   const [pdfFile, setPdfFile] = useState<{ name: string; blob: Blob; pageCount: number } | null>(null);
   const [pdfProxy, setPdfProxy] = useState<PDFDocumentProxy | null>(null);
@@ -60,13 +65,33 @@ export const PdfRedactCropTool: React.FC<PdfRedactCropToolProps> = ({
   const baseImageRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const destroyProxyRef = useRef<(() => Promise<void>) | null>(null);
+  const loadSeqRef = useRef(0);
 
   const pdfDocs = documents.filter((d) => d.kind === 'pdf');
 
+  useEffect(() => {
+    return () => {
+      if (destroyProxyRef.current) {
+        void destroyProxyRef.current();
+        destroyProxyRef.current = null;
+      }
+    };
+  }, []);
+
   const loadPdf = async (blob: Blob, name: string) => {
+    const seq = ++loadSeqRef.current;
     try {
       const bytes = new Uint8Array(await blob.arrayBuffer());
-      const proxy = await openPdfJsDocument(bytes);
+      const { doc: proxy, destroy } = await openPdfJsDocumentWithCleanup(bytes);
+      if (seq !== loadSeqRef.current) {
+        await destroy();
+        return;
+      }
+      if (destroyProxyRef.current) {
+        void destroyProxyRef.current();
+      }
+      destroyProxyRef.current = destroy;
       setPdfProxy(proxy);
       setPdfFile({ name, blob, pageCount: proxy.numPages });
       setPageNumber(1);
@@ -80,6 +105,12 @@ export const PdfRedactCropTool: React.FC<PdfRedactCropToolProps> = ({
       onToast(t.common.error, 'error');
     }
   };
+
+  useEffect(() => {
+    if (!initialPdfFile) return;
+    void loadPdf(initialPdfFile.blob, initialPdfFile.name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPdfFile?.key]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -263,7 +294,11 @@ export const PdfRedactCropTool: React.FC<PdfRedactCropToolProps> = ({
             onClick={() => fileInputRef.current?.click()}
             className="cutify-tool-interactive flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-xl bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy hover:bg-theme-navy-hover"
           >
-            <Upload className="h-3.5 w-3.5" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
+            ) : (
+              <Upload className="h-3.5 w-3.5" />
+            )}
             {t.common.uploadFile}
           </button>
           {pdfDocs.length > 0 && (
@@ -334,7 +369,11 @@ export const PdfRedactCropTool: React.FC<PdfRedactCropToolProps> = ({
                   }
                   className="flex min-h-[36px] items-center gap-1.5 rounded-lg border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-text hover:border-theme-border-strong"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  {USE_AUTHENTIC_FORMAT_ICONS ? (
+                    <ToolGlyph kind="trash" className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <Trash2 className={`h-3.5 w-3.5 ${iconFgClass('rose')}`} />
+                  )}
                   Undo Redaction ({currentPageBoxes.length})
                 </button>
               )}
@@ -462,7 +501,11 @@ export const PdfRedactCropTool: React.FC<PdfRedactCropToolProps> = ({
               }}
               className="flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent hover:bg-theme-accent-hover"
             >
-              <Download className="h-3.5 w-3.5" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="download" className="h-4 w-4 shrink-0" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
               {t.common.download}
             </button>
           </div>

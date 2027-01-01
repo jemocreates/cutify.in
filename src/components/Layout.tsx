@@ -5,16 +5,19 @@ import {
   FolderOpen,
   Home,
   Moon,
-  Scissors,
   Settings,
   Sun,
   Wrench,
   Download,
 } from 'lucide-react';
+import { CutifyLogo } from './CutifyLogo';
 import { AppView, LocaleCode } from '../types';
 import { SUPPORTED_LOCALES, TranslationStrings } from '../i18n/translations';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { NAV_ICON_TONE, iconChipClass, iconFgClass } from '../theme/iconColors';
+import { renderNavGlyph, USE_AUTHENTIC_FORMAT_ICONS } from './AppIconRegistry';
+import { ToolGlyph } from './ToolGlyph';
 
 interface LayoutProps {
   activeView: AppView;
@@ -43,13 +46,43 @@ export const Layout: React.FC<LayoutProps> = ({
   const isOnline = useOnlineStatus();
   const currentYear = new Date().getFullYear();
 
-  const navItems: { id: AppView; label: string; icon: React.ReactNode }[] = [
-    { id: 'home', label: t.nav.home, icon: <Home className="h-[18px] w-[18px]" /> },
-    { id: 'scanner', label: t.nav.scanner, icon: <BookOpen className="h-[18px] w-[18px]" /> },
-    { id: 'tools', label: t.nav.tools, icon: <Wrench className="h-[18px] w-[18px]" /> },
-    { id: 'viewer', label: t.nav.viewer, icon: <FileText className="h-[18px] w-[18px]" /> },
-    { id: 'documents', label: t.nav.documents, icon: <FolderOpen className="h-[18px] w-[18px]" /> },
-    { id: 'settings', label: t.nav.settings, icon: <Settings className="h-[18px] w-[18px]" /> },
+  const navItems: { id: AppView; label: string; icon: React.ReactNode; fallbackIcon: React.ReactNode }[] = [
+    {
+      id: 'home',
+      label: t.nav.home,
+      icon: renderNavGlyph('home', 'h-[22px] w-[22px]'),
+      fallbackIcon: <Home className="h-[18px] w-[18px]" />,
+    },
+    {
+      id: 'scanner',
+      label: t.nav.scanner,
+      icon: renderNavGlyph('scanner', 'h-[22px] w-[22px]'),
+      fallbackIcon: <BookOpen className="h-[18px] w-[18px]" />,
+    },
+    {
+      id: 'tools',
+      label: t.nav.tools,
+      icon: renderNavGlyph('tools', 'h-[22px] w-[22px]'),
+      fallbackIcon: <Wrench className="h-[18px] w-[18px]" />,
+    },
+    {
+      id: 'viewer',
+      label: t.nav.viewer,
+      icon: renderNavGlyph('viewer', 'h-[22px] w-[22px]'),
+      fallbackIcon: <FileText className="h-[18px] w-[18px]" />,
+    },
+    {
+      id: 'documents',
+      label: t.nav.documents,
+      icon: renderNavGlyph('documents', 'h-[22px] w-[22px]'),
+      fallbackIcon: <FolderOpen className="h-[18px] w-[18px]" />,
+    },
+    {
+      id: 'settings',
+      label: t.nav.settings,
+      icon: renderNavGlyph('settings', 'h-[22px] w-[22px]'),
+      fallbackIcon: <Settings className="h-[18px] w-[18px]" />,
+    },
   ];
 
   const activeIndex = Math.max(
@@ -75,9 +108,7 @@ export const Layout: React.FC<LayoutProps> = ({
       {/* Desktop Sidebar */}
       <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-theme-border bg-theme-surface lg:flex">
         <div className="flex h-16 items-center gap-2.5 border-b border-theme-border px-5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-theme-accent text-theme-on-accent shadow-xs">
-            <Scissors className="h-4 w-4 -rotate-45" />
-          </span>
+          <CutifyLogo size="md" />
           <button
             type="button"
             onClick={() => onNavigate('home')}
@@ -90,19 +121,29 @@ export const Layout: React.FC<LayoutProps> = ({
         <nav aria-label="Main navigation" className="flex-1 space-y-1 px-3 py-4">
           {navItems.map((item) => {
             const active = activeView === item.id;
+            const tone = NAV_ICON_TONE[item.id];
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                className={`group flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-theme-accent text-theme-on-accent shadow-xs'
+                    ? 'cutify-nav-sidebar-active bg-theme-accent text-theme-on-accent shadow-xs'
                     : 'text-theme-text hover:bg-theme-soft'
                 }`}
               >
-                {item.icon}
+                <span
+                  aria-hidden="true"
+                  className={
+                    USE_AUTHENTIC_FORMAT_ICONS
+                      ? `flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-white/95 shadow-xs' : ''}`
+                      : `flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${iconChipClass(tone)}`
+                  }
+                >
+                  {USE_AUTHENTIC_FORMAT_ICONS ? item.icon : item.fallbackIcon}
+                </span>
                 <span className="truncate">{item.label}</span>
               </button>
             );
@@ -130,9 +171,19 @@ export const Layout: React.FC<LayoutProps> = ({
               type="button"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? t.common.lightTheme : t.common.darkTheme}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-theme-border bg-theme-soft text-theme-text transition-colors hover:border-theme-accent hover:text-theme-accent-text"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-theme-border bg-theme-soft text-theme-text transition-colors hover:border-theme-accent"
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === 'dark' ? (
+                USE_AUTHENTIC_FORMAT_ICONS ? (
+                  <ToolGlyph kind="theme-sun" className="h-5 w-5" />
+                ) : (
+                  <Sun className={`h-4 w-4 ${iconFgClass('amber')}`} />
+                )
+              ) : USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="theme-moon" className="h-5 w-5" />
+              ) : (
+                <Moon className={`h-4 w-4 ${iconFgClass('indigo')}`} />
+              )}
             </button>
           </div>
 
@@ -142,7 +193,11 @@ export const Layout: React.FC<LayoutProps> = ({
               onClick={install}
               className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-theme-accent px-3 py-2 text-xs font-medium text-theme-on-accent transition-colors hover:bg-theme-accent-hover active:bg-theme-accent-active"
             >
-              <Download className="h-3.5 w-3.5" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="install" className="h-4 w-4" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
               {t.common.installApp}
             </button>
           )}
@@ -160,9 +215,7 @@ export const Layout: React.FC<LayoutProps> = ({
               className="flex shrink-0 items-center gap-2 lg:hidden"
               aria-label={t.appName}
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-theme-accent text-theme-on-accent">
-                <Scissors className="h-3.5 w-3.5 -rotate-45" />
-              </span>
+              <CutifyLogo size="sm" />
             </button>
             <h1 className="truncate font-display text-base font-semibold tracking-tight text-theme-text lg:text-lg">
               {viewTitle}
@@ -176,7 +229,17 @@ export const Layout: React.FC<LayoutProps> = ({
               aria-label={theme === 'dark' ? t.common.lightTheme : t.common.darkTheme}
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-theme-border bg-theme-soft text-theme-text transition-colors hover:border-theme-accent"
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === 'dark' ? (
+                USE_AUTHENTIC_FORMAT_ICONS ? (
+                  <ToolGlyph kind="theme-sun" className="h-5 w-5" />
+                ) : (
+                  <Sun className={`h-4 w-4 ${iconFgClass('amber')}`} />
+                )
+              ) : USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="theme-moon" className="h-5 w-5" />
+              ) : (
+                <Moon className={`h-4 w-4 ${iconFgClass('indigo')}`} />
+              )}
             </button>
           </div>
         </header>
@@ -227,6 +290,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
             {navItems.map((item) => {
               const active = activeView === item.id;
+              const tone = NAV_ICON_TONE[item.id];
               return (
                 <button
                   key={item.id}
@@ -242,13 +306,17 @@ export const Layout: React.FC<LayoutProps> = ({
                   }`}
                 >
                   <span
-                    className={`cutify-nav-icon-wrap flex h-7 w-7 items-center justify-center rounded-full ${
-                      active
-                        ? 'bg-theme-accent text-theme-on-accent shadow-xs'
-                        : 'bg-transparent'
+                    className={`cutify-nav-icon-wrap flex h-7 w-7 items-center justify-center rounded-xl ${
+                      USE_AUTHENTIC_FORMAT_ICONS
+                        ? active
+                          ? 'bg-white/95 shadow-xs'
+                          : 'bg-transparent'
+                        : active
+                          ? 'bg-theme-accent text-theme-on-accent shadow-xs'
+                          : `bg-transparent ${iconFgClass(tone)}`
                     }`}
                   >
-                    {item.icon}
+                    {USE_AUTHENTIC_FORMAT_ICONS ? item.icon : item.fallbackIcon}
                   </span>
                   <span className="cutify-nav-label max-w-full truncate px-0.5">
                     {item.label}

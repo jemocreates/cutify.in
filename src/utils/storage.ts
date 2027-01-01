@@ -108,6 +108,11 @@ export async function saveDocument(doc: DocumentItem, blob?: Blob): Promise<void
   }
 }
 
+export async function getDocument(docId: string): Promise<DocumentItem | undefined> {
+  const db = await getDb();
+  return db.get('documents', docId);
+}
+
 export async function getDocumentBlob(docId: string): Promise<Blob | undefined> {
   const db = await getDb();
   return db.get('documentBlobs', docId);

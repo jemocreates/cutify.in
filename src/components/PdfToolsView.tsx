@@ -74,6 +74,15 @@ import { ImageEditorTool } from './ImageEditorTool';
 import { PdfRedactCropTool } from './PdfRedactCropTool';
 import { ConversionId } from '../utils/convertEngine';
 import { CompressFocusMode } from '../data/toolsHubCatalog';
+import { toolCardTouchProps } from '../utils/touchFeedback';
+import {
+  PDF_CATEGORY_TONE,
+  getPdfToolIconTone,
+  iconChipClass,
+  iconFgClass,
+} from '../theme/iconColors';
+import { USE_AUTHENTIC_FORMAT_ICONS, renderToolGlyph } from './AppIconRegistry';
+import { ToolGlyph } from './ToolGlyph';
 
 const ICON_MAP: Record<string, React.ReactNode> = {
   ArrowLeftRight: <ArrowLeftRight className="h-5 w-5" />,
@@ -113,6 +122,8 @@ interface PdfToolsViewProps {
   initialTool?: PdfToolId | null;
   initialCompressMode?: CompressFocusMode;
   initialConversion?: ConversionId;
+  initialImageFile?: { key: number; name: string; blob: Blob } | null;
+  initialPdfFile?: { key: number; name: string; blob: Blob; pageCount?: number } | null;
   onBackToHub?: () => void;
   onToolOpen?: (toolId: PdfToolId) => void;
 }
@@ -128,6 +139,8 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
   initialTool = null,
   initialCompressMode = 'all',
   initialConversion = 'pdf-to-docx',
+  initialImageFile = null,
+  initialPdfFile = null,
   onBackToHub,
   onToolOpen,
 }) => {
@@ -225,6 +238,32 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
       setPageOrder(Array.from({ length: primaryFile.pageCount }, (_, i) => i + 1));
     }
   }, [primaryFile, activeTool]);
+
+  useEffect(() => {
+    if (!initialPdfFile || !activeTool) return;
+    if (
+      activeTool === 'image-to-pdf' ||
+      activeTool === 'image-editor' ||
+      activeTool === 'compress' ||
+      activeTool === 'convert' ||
+      activeTool === 'pdf-redact-crop'
+    ) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      let pageCount = initialPdfFile.pageCount;
+      if (!pageCount) {
+        pageCount = await getPdfPageCount(initialPdfFile.blob).catch(() => undefined);
+      }
+      if (cancelled) return;
+      setFiles([{ name: initialPdfFile.name, blob: initialPdfFile.blob, pageCount }]);
+      setOutputBlob(null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialPdfFile, activeTool]);
 
   const handleLoadFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files ?? []);
@@ -512,6 +551,38 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-theme-soft/75 ring-1 ring-inset ring-theme-border/60"
+              >
+                {renderToolGlyph(
+                  activeTool === 'compress'
+                    ? compressMode === 'image'
+                      ? 'image-compress'
+                      : 'pdf-compress'
+                    : 'convert',
+                  'h-8 w-8'
+                )}
+              </span>
+            ) : (
+              <span
+                aria-hidden="true"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconChipClass(
+                  activeTool === 'compress'
+                    ? compressMode === 'image'
+                      ? 'blue'
+                      : 'red'
+                    : 'indigo'
+                )}`}
+              >
+                {activeTool === 'compress' ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <ArrowLeftRight className="h-4 w-4" />
+                )}
+              </span>
+            )}
             <div>
               <h2 className="font-display text-xl font-bold text-theme-text">
                 {headingTitle}
@@ -528,6 +599,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
               t={t}
               documents={documents}
               initialMode={compressMode}
+              initialPdfFile={compressMode !== 'image' ? initialPdfFile : null}
               onSaveOutput={onSaveOutput}
               onToast={onToast}
             />
@@ -537,6 +609,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
               t={t}
               documents={documents}
               initialConversion={initialConversion}
+              initialPdfFile={initialPdfFile}
               onSaveOutput={onSaveOutput}
               onToast={onToast}
             />
@@ -560,6 +633,27 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-theme-soft/75 ring-1 ring-inset ring-theme-border/60"
+              >
+                {renderToolGlyph(activeTool, 'h-8 w-8')}
+              </span>
+            ) : (
+              <span
+                aria-hidden="true"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconChipClass(
+                  getPdfToolIconTone(activeTool)
+                )}`}
+              >
+                {activeTool === 'image-editor' ? (
+                  <SlidersHorizontal className="h-4 w-4" />
+                ) : (
+                  <Crop className="h-4 w-4" />
+                )}
+              </span>
+            )}
             <div>
               <h2 className="font-display text-xl font-bold text-theme-text">
                 {toolInfo.name}
@@ -572,6 +666,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
             <ImageEditorTool
               t={t}
               documents={documents}
+              initialFile={initialImageFile}
               onSaveOutput={onSaveOutput}
               onToast={onToast}
             />
@@ -581,6 +676,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
             <PdfRedactCropTool
               t={t}
               documents={documents}
+              initialPdfFile={initialPdfFile}
               onSaveOutput={onSaveOutput}
               onToast={onToast}
             />
@@ -600,6 +696,33 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
             <ArrowLeft className="h-3.5 w-3.5" />
             {onBackToHub ? t.toolsHub.backToHub : t.common.back}
           </button>
+          {(() => {
+            const activeDef = PDF_TOOLS.find((pt) => pt.id === activeTool);
+            if (!activeDef) return null;
+            const authenticGlyph = USE_AUTHENTIC_FORMAT_ICONS
+              ? renderToolGlyph(activeTool, 'h-8 w-8')
+              : null;
+            if (authenticGlyph) {
+              return (
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-theme-soft/75 ring-1 ring-inset ring-theme-border/60"
+                >
+                  {authenticGlyph}
+                </span>
+              );
+            }
+            return (
+              <span
+                aria-hidden="true"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconChipClass(
+                  getPdfToolIconTone(activeTool)
+                )}`}
+              >
+                {ICON_MAP[activeDef.icon]}
+              </span>
+            );
+          })()}
           <div>
             <h2 className="font-display text-lg font-semibold text-theme-text">
               {toolInfo.name}
@@ -636,7 +759,11 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
               onClick={() => fileInputRef.current?.click()}
               className="cutify-tool-interactive flex items-center gap-2 whitespace-nowrap rounded-xl bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy hover:bg-theme-navy-hover"
             >
-              <Upload className="h-3.5 w-3.5" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
+              ) : (
+                <Upload className="h-3.5 w-3.5" />
+              )}
               {files.length > 0 && (activeTool === 'merge' || activeTool === 'image-to-pdf')
                 ? t.common.addFiles
                 : t.common.uploadFile}
@@ -677,9 +804,13 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     type="button"
                     aria-label={t.common.delete}
                     onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
-                    className="rounded-lg p-1.5 text-theme-muted hover:bg-theme-accent-soft hover:text-theme-accent-text"
+                    className={`rounded-lg p-1.5 ${iconFgClass('rose')} hover:bg-theme-accent-soft`}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    {USE_AUTHENTIC_FORMAT_ICONS ? (
+                      <ToolGlyph kind="trash" className="h-4 w-4" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" />
+                    )}
                   </button>
                 </li>
               ))}
@@ -1093,7 +1224,11 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                 }}
                 className="flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent transition-colors hover:bg-theme-accent-hover"
               >
-                <Download className="h-3.5 w-3.5" />
+                {USE_AUTHENTIC_FORMAT_ICONS ? (
+                  <ToolGlyph kind="download" className="h-4 w-4 shrink-0" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
                 {t.common.download}
               </button>
             </div>
@@ -1184,16 +1319,23 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
         <button
           type="button"
           onClick={() => openTool('compress')}
-          className="cutify-tool-interactive group flex items-center gap-4 rounded-2xl border border-theme-border bg-theme-surface p-4 text-left text-theme-text shadow-xs hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
+          {...toolCardTouchProps}
+          className="cutify-tool-interactive cutify-tool-card group flex items-center gap-4 rounded-2xl border border-theme-border bg-theme-surface p-4 text-left text-theme-text shadow-xs hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:border-theme-accent focus-visible:bg-theme-accent focus-visible:text-theme-on-accent active:border-theme-accent active:bg-theme-accent active:text-theme-on-accent"
         >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-theme-accent text-theme-on-accent transition-colors group-hover:bg-white/20">
-            <Minimize2 className="h-5 w-5" />
-          </span>
+          {USE_AUTHENTIC_FORMAT_ICONS ? (
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-theme-soft/75 ring-1 ring-inset ring-theme-border/60 transition-colors group-hover:bg-white/95 group-focus-visible:bg-white/95 group-active:bg-white/95">
+              {renderToolGlyph('pdf-compress', 'h-9 w-9')}
+            </span>
+          ) : (
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconChipClass('red')}`}>
+              <Minimize2 className="h-5 w-5" />
+            </span>
+          )}
           <div className="min-w-0">
-            <p className="font-display text-base font-semibold text-theme-text group-hover:text-white">
+            <p className="font-display text-base font-semibold text-theme-text group-hover:text-white group-focus-visible:text-white group-active:text-white">
               {t.compressStudio.title}
             </p>
-            <p className="mt-0.5 text-xs leading-snug text-theme-muted group-hover:text-white/90">
+            <p className="mt-0.5 text-xs leading-snug text-theme-muted group-hover:text-white/90 group-focus-visible:text-white/90 group-active:text-white/90">
               {t.compressStudio.subtitle}
             </p>
           </div>
@@ -1202,16 +1344,23 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
         <button
           type="button"
           onClick={() => openTool('convert')}
-          className="cutify-tool-interactive group flex items-center gap-4 rounded-2xl border border-theme-border bg-theme-surface p-4 text-left text-theme-text shadow-xs hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
+          {...toolCardTouchProps}
+          className="cutify-tool-interactive cutify-tool-card group flex items-center gap-4 rounded-2xl border border-theme-border bg-theme-surface p-4 text-left text-theme-text shadow-xs hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:border-theme-accent focus-visible:bg-theme-accent focus-visible:text-theme-on-accent active:border-theme-accent active:bg-theme-accent active:text-theme-on-accent"
         >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-theme-accent text-theme-on-accent transition-colors group-hover:bg-white/20">
-            <ArrowLeftRight className="h-5 w-5" />
-          </span>
+          {USE_AUTHENTIC_FORMAT_ICONS ? (
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-theme-soft/75 ring-1 ring-inset ring-theme-border/60 transition-colors group-hover:bg-white/95 group-focus-visible:bg-white/95 group-active:bg-white/95">
+              {renderToolGlyph('convert', 'h-9 w-9')}
+            </span>
+          ) : (
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconChipClass('indigo')}`}>
+              <ArrowLeftRight className="h-5 w-5" />
+            </span>
+          )}
           <div className="min-w-0">
-            <p className="font-display text-base font-semibold text-theme-text group-hover:text-white">
+            <p className="font-display text-base font-semibold text-theme-text group-hover:text-white group-focus-visible:text-white group-active:text-white">
               {t.convertStudio.title}
             </p>
-            <p className="mt-0.5 text-xs leading-snug text-theme-muted group-hover:text-white/90">
+            <p className="mt-0.5 text-xs leading-snug text-theme-muted group-hover:text-white/90 group-focus-visible:text-white/90 group-active:text-white/90">
               {t.convertStudio.subtitle}
             </p>
           </div>
@@ -1241,7 +1390,13 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
 
         <div className="flex items-center gap-2">
           <div className="relative flex-1 lg:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">
+                <ToolGlyph kind="search" className="h-4 w-4" />
+              </span>
+            ) : (
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted" />
+            )}
             <input
               type="search"
               value={search}
@@ -1285,17 +1440,29 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredTools.map((tool) => {
             const copy = t.tools.items[tool.id];
+            const tone = getPdfToolIconTone(tool.id);
+            const catTone = PDF_CATEGORY_TONE[tool.category];
+            const authenticGlyph = USE_AUTHENTIC_FORMAT_ICONS
+              ? renderToolGlyph(tool.id, 'h-9 w-9')
+              : null;
             return (
               <button
                 key={tool.id}
                 type="button"
                 onClick={() => openTool(tool.id)}
-                className="cutify-tool-interactive group flex h-full flex-col justify-between rounded-2xl border border-theme-border bg-theme-surface p-5 text-left text-theme-text shadow-xs hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:border-theme-accent focus-visible:bg-theme-accent focus-visible:text-theme-on-accent active:border-theme-accent active:bg-theme-accent active:text-theme-on-accent"
+                {...toolCardTouchProps}
+                className="cutify-tool-interactive cutify-tool-card group flex h-full flex-col justify-between rounded-2xl border border-theme-border bg-theme-surface p-5 text-left text-theme-text shadow-xs hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:border-theme-accent focus-visible:bg-theme-accent focus-visible:text-theme-on-accent active:border-theme-accent active:bg-theme-accent active:text-theme-on-accent"
               >
                 <div>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-theme-soft text-theme-text transition-colors duration-200 group-hover:bg-white/20 group-hover:text-white group-focus-visible:bg-white/20 group-focus-visible:text-white group-active:bg-white/20 group-active:text-white">
-                    {ICON_MAP[tool.icon]}
-                  </div>
+                  {authenticGlyph ? (
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-theme-soft/75 ring-1 ring-inset ring-theme-border/60 transition-all duration-150 group-hover:scale-105 group-hover:bg-white/95 group-focus-visible:bg-white/95 group-active:bg-white/95">
+                      {authenticGlyph}
+                    </div>
+                  ) : (
+                    <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${iconChipClass(tone)}`}>
+                      {ICON_MAP[tool.icon]}
+                    </div>
+                  )}
                   <h3 className="mt-3.5 font-display text-[15px] font-semibold text-theme-text transition-colors duration-200 group-hover:text-white group-focus-visible:text-white group-active:text-white">
                     {copy.name}
                   </h3>
@@ -1303,7 +1470,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     {copy.desc}
                   </p>
                 </div>
-                <span className="mt-4 text-[11px] font-semibold text-theme-accent-text transition-colors duration-200 group-hover:text-white group-focus-visible:text-white group-active:text-white">
+                <span className={`mt-4 text-[11px] font-semibold ${iconFgClass(catTone)} transition-colors duration-200`}>
                   {t.tools.categories[tool.category].replace(/\s*\(\d+\)/, '')}
                 </span>
               </button>
@@ -1314,16 +1481,28 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
         <div className="divide-y divide-theme-border/70 overflow-hidden rounded-2xl border border-theme-border bg-theme-surface shadow-xs">
           {filteredTools.map((tool) => {
             const copy = t.tools.items[tool.id];
+            const tone = getPdfToolIconTone(tool.id);
+            const catTone = PDF_CATEGORY_TONE[tool.category];
+            const authenticGlyph = USE_AUTHENTIC_FORMAT_ICONS
+              ? renderToolGlyph(tool.id, 'h-8 w-8')
+              : null;
             return (
               <button
                 key={tool.id}
                 type="button"
                 onClick={() => openTool(tool.id)}
-                className="group flex w-full items-center gap-4 bg-theme-surface px-4 py-3.5 text-left text-theme-text transition-colors hover:bg-theme-accent hover:text-theme-on-accent focus-visible:bg-theme-accent focus-visible:text-theme-on-accent active:bg-theme-accent active:text-theme-on-accent"
+                {...toolCardTouchProps}
+                className="cutify-tool-card--row group flex w-full items-center gap-4 bg-theme-surface px-4 py-3.5 text-left text-theme-text transition-colors hover:bg-theme-accent hover:text-theme-on-accent focus-visible:bg-theme-accent focus-visible:text-theme-on-accent active:bg-theme-accent active:text-theme-on-accent"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-theme-soft text-theme-text transition-colors duration-200 group-hover:bg-white/20 group-hover:text-white group-focus-visible:bg-white/20 group-focus-visible:text-white group-active:bg-white/20 group-active:text-white">
-                  {ICON_MAP[tool.icon]}
-                </span>
+                {authenticGlyph ? (
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-theme-soft/75 ring-1 ring-inset ring-theme-border/60 transition-all duration-150 group-hover:scale-105 group-hover:bg-white/95 group-focus-visible:bg-white/95 group-active:bg-white/95">
+                    {authenticGlyph}
+                  </span>
+                ) : (
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconChipClass(tone)}`}>
+                    {ICON_MAP[tool.icon]}
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="font-display text-sm font-semibold text-theme-text transition-colors duration-200 group-hover:text-white group-focus-visible:text-white group-active:text-white">
                     {copy.name}
@@ -1332,7 +1511,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     {copy.desc}
                   </p>
                 </div>
-                <span className="hidden whitespace-nowrap text-xs font-semibold text-theme-accent-text transition-colors duration-200 group-hover:text-white group-focus-visible:text-white group-active:text-white sm:inline">
+                <span className={`hidden whitespace-nowrap text-xs font-semibold ${iconFgClass(catTone)} transition-colors duration-200 sm:inline`}>
                   {t.tools.categories[tool.category].replace(/\s*\(\d+\)/, '')}
                 </span>
               </button>

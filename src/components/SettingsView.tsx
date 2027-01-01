@@ -13,6 +13,9 @@ import {
 } from '../utils/contactLinks';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { ConfirmDialog } from './ConfirmDialog';
+import { iconChipClass } from '../theme/iconColors';
+import { USE_AUTHENTIC_FORMAT_ICONS } from './FileFormatGlyph';
+import { ToolGlyph } from './ToolGlyph';
 
 interface SettingsViewProps {
   t: TranslationStrings;
@@ -49,9 +52,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Language */}
       <section className="space-y-3 rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xs">
-        <div>
-          <h3 className="font-display text-base font-semibold text-theme-text">{t.settings.language}</h3>
-          <p className="mt-0.5 text-xs text-theme-muted">{t.settings.languageDesc}</p>
+        <div className="flex items-start gap-3">
+          {USE_AUTHENTIC_FORMAT_ICONS && (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-theme-soft/80 ring-1 ring-inset ring-theme-border/60">
+              <ToolGlyph kind="language" className="h-6 w-6" />
+            </span>
+          )}
+          <div>
+            <h3 className="font-display text-base font-semibold text-theme-text">{t.settings.language}</h3>
+            <p className="mt-0.5 text-xs text-theme-muted">{t.settings.languageDesc}</p>
+          </div>
         </div>
         <select
           aria-label={t.settings.language}
@@ -69,9 +79,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Appearance */}
       <section className="flex flex-col gap-3 rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="font-display text-base font-semibold text-theme-text">{t.settings.appearance}</h3>
-          <p className="mt-0.5 text-xs text-theme-muted">{t.settings.appearanceDesc}</p>
+        <div className="flex items-start gap-3">
+          {USE_AUTHENTIC_FORMAT_ICONS && (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-theme-soft/80 ring-1 ring-inset ring-theme-border/60">
+              <ToolGlyph
+                kind={settings.theme === 'dark' ? 'theme-moon' : 'theme-sun'}
+                className="h-6 w-6"
+              />
+            </span>
+          )}
+          <div>
+            <h3 className="font-display text-base font-semibold text-theme-text">{t.settings.appearance}</h3>
+            <p className="mt-0.5 text-xs text-theme-muted">{t.settings.appearanceDesc}</p>
+          </div>
         </div>
         <div className="flex items-center gap-1 rounded-xl border border-theme-border bg-theme-soft p-1">
           {(['light', 'dark'] as const).map((mode) => (
@@ -93,7 +113,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Scanner Defaults */}
       <section className="space-y-4 rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xs">
-        <h3 className="font-display text-base font-semibold text-theme-text">{t.settings.defaultScan}</h3>
+        <h3 className="flex items-center gap-3 font-display text-base font-semibold text-theme-text">
+          {USE_AUTHENTIC_FORMAT_ICONS && (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-theme-soft/80 ring-1 ring-inset ring-theme-border/60">
+              <ToolGlyph kind="scanner" className="h-6 w-6" />
+            </span>
+          )}
+          {t.settings.defaultScan}
+        </h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-medium text-theme-muted">
@@ -148,11 +175,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Install PWA */}
       {!isInstalled && (isInstallable || isIOS) && (
         <section className="flex flex-col gap-3 rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="font-display text-base font-semibold text-theme-text">{t.settings.installTitle}</h3>
-            <p className="mt-0.5 text-xs text-theme-muted">
-              {isIOS ? t.settings.iosInstallGuide : t.settings.installDesc}
-            </p>
+          <div className="flex items-start gap-3">
+            {USE_AUTHENTIC_FORMAT_ICONS && (
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-theme-soft/80 ring-1 ring-inset ring-theme-border/60">
+                <ToolGlyph kind="install" className="h-6 w-6" />
+              </span>
+            )}
+            <div>
+              <h3 className="font-display text-base font-semibold text-theme-text">{t.settings.installTitle}</h3>
+              <p className="mt-0.5 text-xs text-theme-muted">
+                {isIOS ? t.settings.iosInstallGuide : t.settings.installDesc}
+              </p>
+            </div>
           </div>
           {isInstallable && (
             <button
@@ -160,7 +194,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={install}
               className="cutify-tool-interactive flex items-center gap-2 whitespace-nowrap rounded-xl bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent hover:bg-theme-accent-hover active:bg-theme-accent-active"
             >
-              <Download className="h-3.5 w-3.5" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="install" className="h-4 w-4 shrink-0" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
               {t.common.installApp}
             </button>
           )}
@@ -170,40 +208,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Local Storage */}
       <section className="space-y-3 rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xs">
         <div className="flex items-start justify-between gap-4">
-          <div>
-            <h3 className="font-display text-base font-semibold text-theme-text">{t.settings.storageTitle}</h3>
-            <p className="mt-0.5 text-xs text-theme-muted">{t.settings.storageDesc}</p>
-            <p className="mt-2 font-mono text-xs tabular-nums text-theme-text">
-              {usage.documentCount} files · {formatBytes(usage.usageBytes)}
-            </p>
+          <div className="flex items-start gap-3">
+            {USE_AUTHENTIC_FORMAT_ICONS && (
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-theme-soft/80 ring-1 ring-inset ring-theme-border/60">
+                <ToolGlyph kind="storage" className="h-6 w-6" />
+              </span>
+            )}
+            <div>
+              <h3 className="font-display text-base font-semibold text-theme-text">{t.settings.storageTitle}</h3>
+              <p className="mt-0.5 text-xs text-theme-muted">{t.settings.storageDesc}</p>
+              <p className="mt-2 font-mono text-xs tabular-nums text-theme-text">
+                {usage.documentCount} files · {formatBytes(usage.usageBytes)}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => setConfirmClear(true)}
             className="cutify-tool-interactive flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-theme-accent px-3.5 py-2 text-xs font-medium text-theme-on-accent hover:bg-theme-accent-hover active:bg-theme-accent-active"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="trash" className="h-4 w-4 shrink-0" />
+            ) : (
+              <Trash2 className="h-3.5 w-3.5" />
+            )}
             {t.settings.clearAllData}
           </button>
         </div>
       </section>
-
-      {/* Privacy & About */}
-      <section className="space-y-2 rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xs">
-        <h3 className="flex items-center gap-2 font-display text-base font-semibold text-theme-text">
-          <ShieldCheck className="h-4 w-4 text-theme-accent" />
-          {t.settings.privacyTitle}
-        </h3>
-        <p className="text-xs leading-relaxed text-theme-muted">
-          {t.settings.privacyDesc}
-        </p>
-        <p className="pt-2 text-xs leading-relaxed text-theme-muted/85">
-          {t.settings.aboutDesc}
-        </p>
-      </section>
-
-      {/* Subtle Divider */}
-      <hr className="border-t border-theme-border" />
 
       {/* Connect with Us */}
       <section className="space-y-4 rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xs">
@@ -350,6 +382,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <ArrowUpRight className="cutify-contact-arrow h-4 w-4 shrink-0" aria-hidden="true" />
           </a>
         </div>
+      </section>
+
+      {/* Subtle Divider */}
+      <hr className="border-t border-theme-border" />
+
+      {/* Privacy & About */}
+      <section className="space-y-2 rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xs">
+        <h3 className="flex items-center gap-2.5 font-display text-base font-semibold text-theme-text">
+          {USE_AUTHENTIC_FORMAT_ICONS ? (
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-theme-soft/80 ring-1 ring-inset ring-theme-border/60">
+              <ToolGlyph kind="security-shield" className="h-6 w-6" />
+            </span>
+          ) : (
+            <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${iconChipClass('green')}`}>
+              <ShieldCheck className="h-4 w-4" />
+            </span>
+          )}
+          {t.settings.privacyTitle}
+        </h3>
+        <p className="text-xs leading-relaxed text-theme-muted">
+          {t.settings.privacyDesc}
+        </p>
+        <p className="pt-2 text-xs leading-relaxed text-theme-muted/85">
+          {t.settings.aboutDesc}
+        </p>
       </section>
 
       <ConfirmDialog

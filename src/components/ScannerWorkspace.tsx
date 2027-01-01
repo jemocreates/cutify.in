@@ -26,6 +26,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { USE_AUTHENTIC_FORMAT_ICONS, renderScannerGlyph } from './AppIconRegistry';
+import { ToolGlyph } from './ToolGlyph';
 import {
   AppSettings,
   ExportCompression,
@@ -43,6 +45,7 @@ import {
   ScannerKind,
 } from '../types';
 import { TranslationStrings } from '../i18n/translations';
+import { SCANNER_KIND_TONE, iconChipClass, iconFgClass } from '../theme/iconColors';
 import {
   DEFAULT_ADJUSTMENTS,
   computeFrameSignature,
@@ -1286,21 +1289,32 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
             { id: 'document', label: t.scanner.titleDoc, icon: <ScanText className="h-3.5 w-3.5" /> },
             { id: 'book', label: t.scanner.titleBook, icon: <BookOpen className="h-3.5 w-3.5" /> },
             { id: 'photo', label: t.scanner.titlePhoto, icon: <ImagePlus className="h-3.5 w-3.5" /> },
-          ] as { id: ScannerKind; label: string; icon: React.ReactNode }[]).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onChangeKind(tab.id)}
-              className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
-                kind === tab.id
-                  ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
-                  : 'border-transparent bg-transparent text-theme-text hover:bg-theme-surface'
-              }`}
-            >
-              {tab.icon}
-              {tab.label}
-            </button>
-          ))}
+          ] as { id: ScannerKind; label: string; icon: React.ReactNode }[]).map((tab) => {
+            const active = kind === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onChangeKind(tab.id)}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
+                  active
+                    ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                    : 'border-transparent bg-transparent text-theme-text hover:bg-theme-surface'
+                }`}
+              >
+                {USE_AUTHENTIC_FORMAT_ICONS ? (
+                  <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded ${active ? 'bg-white/95' : ''}`}>
+                    {renderScannerGlyph(tab.id, 'h-4 w-4')}
+                  </span>
+                ) : (
+                  <span className={active ? '' : iconFgClass(SCANNER_KIND_TONE[tab.id])}>
+                    {tab.icon}
+                  </span>
+                )}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1336,7 +1350,11 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 onClick={() => setShowExportModal(true)}
                 className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-accent bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent transition-colors duration-[220ms] ease-out hover:border-theme-accent-hover hover:bg-theme-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent focus-visible:ring-offset-1"
               >
-                <Download className="h-3.5 w-3.5" />
+                {USE_AUTHENTIC_FORMAT_ICONS ? (
+                  <ToolGlyph kind="download" className="h-4 w-4 shrink-0" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
                 {t.common.export}
               </button>
             </>
@@ -1374,7 +1392,11 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
             onClick={() => (cameraActive ? stopCamera() : startCamera())}
             className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-navy bg-theme-navy px-3 py-1.5 text-xs font-medium text-theme-on-navy transition-colors duration-[220ms] ease-out hover:border-theme-navy-hover hover:bg-theme-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
           >
-            <Camera className="h-3.5 w-3.5" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="camera" className="h-4 w-4 shrink-0" />
+            ) : (
+              <Camera className="h-3.5 w-3.5" />
+            )}
             {cameraActive ? t.scanner.stopCamera : t.scanner.startCamera}
           </button>
           <button
@@ -1385,7 +1407,11 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
             }}
             className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
           >
-            <Upload className="h-3.5 w-3.5" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
+            ) : (
+              <Upload className="h-3.5 w-3.5" />
+            )}
             {t.scanner.importImages}
           </button>
         </div>
@@ -1502,9 +1528,19 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
       {/* Main Workspace */}
       {!activePage ? (
         <div className="rounded-2xl border border-theme-border bg-theme-surface px-6 py-12 text-center text-theme-text shadow-sm">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-theme-border bg-theme-soft text-theme-text">
-            {kind === 'book' ? <BookOpen className="h-6 w-6" /> : kind === 'photo' ? <ImagePlus className="h-6 w-6" /> : <ScanText className="h-6 w-6" />}
-          </div>
+          {USE_AUTHENTIC_FORMAT_ICONS ? (
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-theme-soft/80 ring-1 ring-inset ring-theme-border/60">
+              {renderScannerGlyph(kind, 'h-12 w-12')}
+            </div>
+          ) : (
+            <div
+              className={`mx-auto flex h-12 w-12 items-center justify-center rounded-xl ${iconChipClass(
+                SCANNER_KIND_TONE[kind]
+              )}`}
+            >
+              {kind === 'book' ? <BookOpen className="h-6 w-6" /> : kind === 'photo' ? <ImagePlus className="h-6 w-6" /> : <ScanText className="h-6 w-6" />}
+            </div>
+          )}
           <h2 className="mt-4 font-display text-lg font-semibold text-theme-text">
             {modeTitle} — {t.scanner.noPagesYet}
           </h2>
@@ -1517,7 +1553,11 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               onClick={() => (cameraActive ? stopCamera() : startCamera())}
               className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-accent bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent transition-colors duration-[220ms] ease-out hover:border-theme-accent-hover hover:bg-theme-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
             >
-              <Camera className="h-3.5 w-3.5" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="camera" className="h-4 w-4 shrink-0" />
+              ) : (
+                <Camera className="h-3.5 w-3.5" />
+              )}
               {cameraActive ? t.scanner.stopCamera : t.scanner.startCamera}
             </button>
             <button
@@ -1528,7 +1568,11 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               }}
               className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-navy bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy transition-colors duration-[220ms] ease-out hover:border-theme-navy-hover hover:bg-theme-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
             >
-              <Upload className="h-3.5 w-3.5" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
+              ) : (
+                <Upload className="h-3.5 w-3.5" />
+              )}
               {t.scanner.importImages}
             </button>
           </div>
@@ -1902,7 +1946,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
             <div className="rounded-2xl border border-theme-border bg-theme-surface p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-theme-text">
-                  <Sparkles className="h-4 w-4 text-theme-accent-text" />
+                  <Sparkles className={`h-4 w-4 ${iconFgClass('amber')}`} />
                   Filters
                 </h3>
                 <button
@@ -1935,7 +1979,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
             <div className="space-y-3.5 rounded-2xl border border-theme-border bg-theme-surface p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-theme-text">
-                  <SlidersHorizontal className="h-4 w-4 text-theme-accent-text" />
+                  <SlidersHorizontal className={`h-4 w-4 ${iconFgClass('blue')}`} />
                   Enhance
                 </h3>
                 <div className="flex items-center gap-2.5">

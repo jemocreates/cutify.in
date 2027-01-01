@@ -45,13 +45,33 @@ export const PDF_TOOLS: PdfToolDefinition[] = [
   { id: 'image-editor', category: 'conversion', icon: 'SlidersHorizontal', availability: 'offline' },
 ];
 
-export async function openPdfJsDocument(bytes: Uint8Array, password?: string) {
+export async function openPdfJsDocumentWithCleanup(bytes: Uint8Array, password?: string) {
   const loadingTask = pdfjsLib.getDocument({
     data: bytes.slice(),
     password,
     useSystemFonts: true,
   });
-  return loadingTask.promise;
+  const doc = await loadingTask.promise;
+  return {
+    doc,
+    destroy: async () => {
+      try {
+        await doc.cleanup();
+      } catch {
+        // ignore cleanup errors on already-torn-down proxies
+      }
+      try {
+        await loadingTask.destroy();
+      } catch {
+        // ignore destroy errors on already-torn-down tasks
+      }
+    },
+  };
+}
+
+export async function openPdfJsDocument(bytes: Uint8Array, password?: string) {
+  const { doc } = await openPdfJsDocumentWithCleanup(bytes, password);
+  return doc;
 }
 
 export async function renderPdfPageToCanvas(
@@ -267,27 +287,31 @@ export async function rasterizeOptimizePdf(
   onProgress?: (pct: number) => void
 ): Promise<Blob> {
   const srcBytes = new Uint8Array(await blob.arrayBuffer());
-  const pdfJs = await openPdfJsDocument(srcBytes);
-  const out = await PDFDocument.create();
+  const { doc: pdfJs, destroy } = await openPdfJsDocumentWithCleanup(srcBytes);
+  try {
+    const out = await PDFDocument.create();
 
-  for (let i = 1; i <= pdfJs.numPages; i++) {
-    const origPage = await pdfJs.getPage(i);
-    const baseVp = origPage.getViewport({ scale: 1 });
-    const canvas = await renderPdfPageToCanvas(pdfJs, i, options.scale, options.grayscale);
-    const jpgBlob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error('Failed to encode page'))),
-        'image/jpeg',
-        options.quality
-      );
-    });
-    const jpg = await out.embedJpg(new Uint8Array(await jpgBlob.arrayBuffer()));
-    const page = out.addPage([baseVp.width, baseVp.height]);
-    page.drawImage(jpg, { x: 0, y: 0, width: baseVp.width, height: baseVp.height });
-    onProgress?.(Math.round((i / pdfJs.numPages) * 100));
+    for (let i = 1; i <= pdfJs.numPages; i++) {
+      const origPage = await pdfJs.getPage(i);
+      const baseVp = origPage.getViewport({ scale: 1 });
+      const canvas = await renderPdfPageToCanvas(pdfJs, i, options.scale, options.grayscale);
+      const jpgBlob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error('Failed to encode page'))),
+          'image/jpeg',
+          options.quality
+        );
+      });
+      const jpg = await out.embedJpg(new Uint8Array(await jpgBlob.arrayBuffer()));
+      const page = out.addPage([baseVp.width, baseVp.height]);
+      page.drawImage(jpg, { x: 0, y: 0, width: baseVp.width, height: baseVp.height });
+      onProgress?.(Math.round((i / pdfJs.numPages) * 100));
+    }
+
+    return pdfBytesToBlob(await out.save({ useObjectStreams: true }));
+  } finally {
+    await destroy();
   }
-
-  return pdfBytesToBlob(await out.save({ useObjectStreams: true }));
 }
 
 // 12. Repair PDF (rebuild cross-reference tables & object streams)
@@ -313,21 +337,27 @@ export async function comparePdfs(blobA: Blob, blobB: Blob) {
   const added = linesB.filter((l) => !setA.has(l));
   const removed = linesA.filter((l) => !setB.has(l));
 
-  const pdfA = await openPdfJsDocument(new Uint8Array(await blobA.arrayBuffer()));
-  const pdfB = await openPdfJsDocument(new Uint8Array(await blobB.arrayBuffer()));
-  const canvasA = await renderPdfPageToCanvas(pdfA, 1, 0.9);
-  const canvasB = await renderPdfPageToCanvas(pdfB, 1, 0.9);
+  const [handleA, handleB] = await Promise.all([
+    openPdfJsDocumentWithCleanup(new Uint8Array(await blobA.arrayBuffer())),
+    openPdfJsDocumentWithCleanup(new Uint8Array(await blobB.arrayBuffer())),
+  ]);
+  try {
+    const canvasA = await renderPdfPageToCanvas(handleA.doc, 1, 0.9);
+    const canvasB = await renderPdfPageToCanvas(handleB.doc, 1, 0.9);
 
-  return {
-    pagesA: pdfA.numPages,
-    pagesB: pdfB.numPages,
-    addedCount: added.length,
-    removedCount: removed.length,
-    addedSample: added.slice(0, 12),
-    removedSample: removed.slice(0, 12),
-    previewA: canvasA.toDataURL('image/jpeg', 0.8),
-    previewB: canvasB.toDataURL('image/jpeg', 0.8),
-  };
+    return {
+      pagesA: handleA.doc.numPages,
+      pagesB: handleB.doc.numPages,
+      addedCount: added.length,
+      removedCount: removed.length,
+      addedSample: added.slice(0, 12),
+      removedSample: removed.slice(0, 12),
+      previewA: canvasA.toDataURL('image/jpeg', 0.8),
+      previewB: canvasB.toDataURL('image/jpeg', 0.8),
+    };
+  } finally {
+    await Promise.all([handleA.destroy(), handleB.destroy()]);
+  }
 }
 
 // 14. Protect PDF (Real Web Crypto AES-256-GCM encrypted .pkvault envelope)
@@ -383,20 +413,24 @@ export async function unlockPdfOrVault(blob: Blob, password: string): Promise<Bl
   }
 
   // Try unlocking standard password-protected PDF via pdf.js
-  const pdfJs = await openPdfJsDocument(raw, password);
-  const out = await PDFDocument.create();
-  for (let i = 1; i <= pdfJs.numPages; i++) {
-    const orig = await pdfJs.getPage(i);
-    const vp = orig.getViewport({ scale: 1 });
-    const canvas = await renderPdfPageToCanvas(pdfJs, i, 1.5);
-    const jpgBlob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Encode failed'))), 'image/jpeg', 0.92);
-    });
-    const jpg = await out.embedJpg(new Uint8Array(await jpgBlob.arrayBuffer()));
-    const page = out.addPage([vp.width, vp.height]);
-    page.drawImage(jpg, { x: 0, y: 0, width: vp.width, height: vp.height });
+  const { doc: pdfJs, destroy } = await openPdfJsDocumentWithCleanup(raw, password);
+  try {
+    const out = await PDFDocument.create();
+    for (let i = 1; i <= pdfJs.numPages; i++) {
+      const orig = await pdfJs.getPage(i);
+      const vp = orig.getViewport({ scale: 1 });
+      const canvas = await renderPdfPageToCanvas(pdfJs, i, 1.5);
+      const jpgBlob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Encode failed'))), 'image/jpeg', 0.92);
+      });
+      const jpg = await out.embedJpg(new Uint8Array(await jpgBlob.arrayBuffer()));
+      const page = out.addPage([vp.width, vp.height]);
+      page.drawImage(jpg, { x: 0, y: 0, width: vp.width, height: vp.height });
+    }
+    return pdfBytesToBlob(await out.save());
+  } finally {
+    await destroy();
   }
-  return pdfBytesToBlob(await out.save());
 }
 
 // 16. Metadata Editor
@@ -439,26 +473,30 @@ export async function renderPdfToImages(
   scale = 1.6,
   onProgress?: (pct: number) => void
 ): Promise<{ name: string; blob: Blob; dataUrl: string }[]> {
-  const pdfJs = await openPdfJsDocument(new Uint8Array(await blob.arrayBuffer()));
-  const ext = format === 'jpeg' ? 'jpg' : 'png';
-  const results: { name: string; blob: Blob; dataUrl: string }[] = [];
-  for (let i = 1; i <= pdfJs.numPages; i++) {
-    const canvas = await renderPdfPageToCanvas(pdfJs, i, scale);
-    const b = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (res) => (res ? resolve(res) : reject(new Error('Render failed'))),
-        `image/${format}`,
-        format === 'jpeg' ? 0.92 : undefined
-      );
-    });
-    results.push({
-      name: `page-${String(i).padStart(3, '0')}.${ext}`,
-      blob: b,
-      dataUrl: canvas.toDataURL(`image/${format}`, 0.8),
-    });
-    onProgress?.(Math.round((i / pdfJs.numPages) * 100));
+  const { doc: pdfJs, destroy } = await openPdfJsDocumentWithCleanup(new Uint8Array(await blob.arrayBuffer()));
+  try {
+    const ext = format === 'jpeg' ? 'jpg' : 'png';
+    const results: { name: string; blob: Blob; dataUrl: string }[] = [];
+    for (let i = 1; i <= pdfJs.numPages; i++) {
+      const canvas = await renderPdfPageToCanvas(pdfJs, i, scale);
+      const b = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (res) => (res ? resolve(res) : reject(new Error('Render failed'))),
+          `image/${format}`,
+          format === 'jpeg' ? 0.92 : undefined
+        );
+      });
+      results.push({
+        name: `page-${String(i).padStart(3, '0')}.${ext}`,
+        blob: b,
+        dataUrl: canvas.toDataURL(`image/${format}`, 0.8),
+      });
+      onProgress?.(Math.round((i / pdfJs.numPages) * 100));
+    }
+    return results;
+  } finally {
+    await destroy();
   }
-  return results;
 }
 
 export async function bundleImagesToZip(
@@ -504,28 +542,32 @@ export async function extractImagesFromPdf(
 
 // 21. PDF to Text
 export async function extractPdfText(blob: Blob): Promise<string> {
-  const pdfJs = await openPdfJsDocument(new Uint8Array(await blob.arrayBuffer()));
-  const chunks: string[] = [];
-  for (let i = 1; i <= pdfJs.numPages; i++) {
-    const page = await pdfJs.getPage(i);
-    const content = await page.getTextContent();
-    const lines: string[] = [];
-    let currentLine = '';
-    let lastY: number | null = null;
+  const { doc: pdfJs, destroy } = await openPdfJsDocumentWithCleanup(new Uint8Array(await blob.arrayBuffer()));
+  try {
+    const chunks: string[] = [];
+    for (let i = 1; i <= pdfJs.numPages; i++) {
+      const page = await pdfJs.getPage(i);
+      const content = await page.getTextContent();
+      const lines: string[] = [];
+      let currentLine = '';
+      let lastY: number | null = null;
 
-    for (const item of content.items as any[]) {
-      const y = item.transform?.[5];
-      if (lastY !== null && typeof y === 'number' && Math.abs(y - lastY) > 6) {
-        if (currentLine.trim()) lines.push(currentLine.trim());
-        currentLine = '';
+      for (const item of content.items as any[]) {
+        const y = item.transform?.[5];
+        if (lastY !== null && typeof y === 'number' && Math.abs(y - lastY) > 6) {
+          if (currentLine.trim()) lines.push(currentLine.trim());
+          currentLine = '';
+        }
+        currentLine += (currentLine ? ' ' : '') + (item.str || '');
+        if (typeof y === 'number') lastY = y;
       }
-      currentLine += (currentLine ? ' ' : '') + (item.str || '');
-      if (typeof y === 'number') lastY = y;
+      if (currentLine.trim()) lines.push(currentLine.trim());
+      chunks.push(`--- Page ${i} ---\n${lines.join('\n')}`);
     }
-    if (currentLine.trim()) lines.push(currentLine.trim());
-    chunks.push(`--- Page ${i} ---\n${lines.join('\n')}`);
+    return chunks.join('\n\n');
+  } finally {
+    await destroy();
   }
-  return chunks.join('\n\n');
 }
 
 export interface PdfRedactionBox {
@@ -578,86 +620,90 @@ export async function redactAndCropPdf(
   }
 
   // Hybrid path: rasterize redacted pages cleanly so hidden text streams are permanently destroyed
-  const pdfJs = await openPdfJsDocument(bytes);
-  const srcDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-  const out = await PDFDocument.create();
+  const { doc: pdfJs, destroy } = await openPdfJsDocumentWithCleanup(bytes);
+  try {
+    const srcDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    const out = await PDFDocument.create();
 
-  for (let i = 1; i <= pdfJs.numPages; i++) {
-    const applyCropHere = hasCrop && (crop.applyToAll || i === crop.targetPage);
-    if (redactedPages.has(i)) {
-      const origPage = await pdfJs.getPage(i);
-      const baseVp = origPage.getViewport({ scale: 1 });
-      const canvas = await renderPdfPageToCanvas(pdfJs, i, 2.0, false);
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas context unavailable');
-      ctx.fillStyle = '#000000';
-      for (const box of redactions) {
-        if (box.pageNumber !== i) continue;
-        ctx.fillRect(
-          box.xPct * canvas.width,
-          box.yPct * canvas.height,
-          box.wPct * canvas.width,
-          box.hPct * canvas.height
+    for (let i = 1; i <= pdfJs.numPages; i++) {
+      const applyCropHere = hasCrop && (crop.applyToAll || i === crop.targetPage);
+      if (redactedPages.has(i)) {
+        const origPage = await pdfJs.getPage(i);
+        const baseVp = origPage.getViewport({ scale: 1 });
+        const canvas = await renderPdfPageToCanvas(pdfJs, i, 2.0, false);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas context unavailable');
+        ctx.fillStyle = '#000000';
+        for (const box of redactions) {
+          if (box.pageNumber !== i) continue;
+          ctx.fillRect(
+            box.xPct * canvas.width,
+            box.yPct * canvas.height,
+            box.wPct * canvas.width,
+            box.hPct * canvas.height
+          );
+        }
+
+        const sx = applyCropHere ? Math.round(crop.leftPct * canvas.width) : 0;
+        const sy = applyCropHere ? Math.round(crop.topPct * canvas.height) : 0;
+        const sw = Math.max(
+          24,
+          applyCropHere
+            ? Math.round((1 - crop.leftPct - crop.rightPct) * canvas.width)
+            : canvas.width
         );
-      }
-
-      const sx = applyCropHere ? Math.round(crop.leftPct * canvas.width) : 0;
-      const sy = applyCropHere ? Math.round(crop.topPct * canvas.height) : 0;
-      const sw = Math.max(
-        24,
-        applyCropHere
-          ? Math.round((1 - crop.leftPct - crop.rightPct) * canvas.width)
-          : canvas.width
-      );
-      const sh = Math.max(
-        24,
-        applyCropHere
-          ? Math.round((1 - crop.topPct - crop.bottomPct) * canvas.height)
-          : canvas.height
-      );
-
-      let exportCanvas = canvas;
-      if (applyCropHere) {
-        const cropped = document.createElement('canvas');
-        cropped.width = sw;
-        cropped.height = sh;
-        const cctx = cropped.getContext('2d');
-        if (!cctx) throw new Error('Canvas context unavailable');
-        cctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-        exportCanvas = cropped;
-      }
-
-      const jpgBlob = await new Promise<Blob>((resolve, reject) => {
-        exportCanvas.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error('Failed to encode redacted page'))),
-          'image/jpeg',
-          0.92
+        const sh = Math.max(
+          24,
+          applyCropHere
+            ? Math.round((1 - crop.topPct - crop.bottomPct) * canvas.height)
+            : canvas.height
         );
-      });
-      const jpg = await out.embedJpg(new Uint8Array(await jpgBlob.arrayBuffer()));
-      const outW = applyCropHere
-        ? Math.max(24, baseVp.width * (1 - crop.leftPct - crop.rightPct))
-        : baseVp.width;
-      const outH = applyCropHere
-        ? Math.max(24, baseVp.height * (1 - crop.topPct - crop.bottomPct))
-        : baseVp.height;
-      const newPage = out.addPage([outW, outH]);
-      newPage.drawImage(jpg, { x: 0, y: 0, width: outW, height: outH });
-    } else {
-      const [copied] = await out.copyPages(srcDoc, [i - 1]);
-      if (applyCropHere) {
-        const { width, height } = copied.getSize();
-        const x = width * crop.leftPct;
-        const y = height * crop.bottomPct;
-        const w = Math.max(24, width * (1 - crop.leftPct - crop.rightPct));
-        const h = Math.max(24, height * (1 - crop.topPct - crop.bottomPct));
-        copied.setCropBox(x, y, w, h);
-        copied.setMediaBox(x, y, w, h);
+
+        let exportCanvas = canvas;
+        if (applyCropHere) {
+          const cropped = document.createElement('canvas');
+          cropped.width = sw;
+          cropped.height = sh;
+          const cctx = cropped.getContext('2d');
+          if (!cctx) throw new Error('Canvas context unavailable');
+          cctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+          exportCanvas = cropped;
+        }
+
+        const jpgBlob = await new Promise<Blob>((resolve, reject) => {
+          exportCanvas.toBlob(
+            (b) => (b ? resolve(b) : reject(new Error('Failed to encode redacted page'))),
+            'image/jpeg',
+            0.92
+          );
+        });
+        const jpg = await out.embedJpg(new Uint8Array(await jpgBlob.arrayBuffer()));
+        const outW = applyCropHere
+          ? Math.max(24, baseVp.width * (1 - crop.leftPct - crop.rightPct))
+          : baseVp.width;
+        const outH = applyCropHere
+          ? Math.max(24, baseVp.height * (1 - crop.topPct - crop.bottomPct))
+          : baseVp.height;
+        const newPage = out.addPage([outW, outH]);
+        newPage.drawImage(jpg, { x: 0, y: 0, width: outW, height: outH });
+      } else {
+        const [copied] = await out.copyPages(srcDoc, [i - 1]);
+        if (applyCropHere) {
+          const { width, height } = copied.getSize();
+          const x = width * crop.leftPct;
+          const y = height * crop.bottomPct;
+          const w = Math.max(24, width * (1 - crop.leftPct - crop.rightPct));
+          const h = Math.max(24, height * (1 - crop.topPct - crop.bottomPct));
+          copied.setCropBox(x, y, w, h);
+          copied.setMediaBox(x, y, w, h);
+        }
+        out.addPage(copied);
       }
-      out.addPage(copied);
+      onProgress?.(Math.round((i / pdfJs.numPages) * 100));
     }
-    onProgress?.(Math.round((i / pdfJs.numPages) * 100));
-  }
 
-  return pdfBytesToBlob(await out.save({ useObjectStreams: true }));
+    return pdfBytesToBlob(await out.save({ useObjectStreams: true }));
+  } finally {
+    await destroy();
+  }
 }

@@ -24,11 +24,14 @@ import {
   parseTargetBytes,
   qualityPresetToValue,
 } from '../utils/compressEngine';
-import { getPdfPageCount, openPdfJsDocument, renderPdfPageToCanvas } from '../utils/pdfTools';
+import { getPdfPageCount, openPdfJsDocumentWithCleanup, renderPdfPageToCanvas } from '../utils/pdfTools';
 import { loadImageFromBlob } from '../utils/imageProcessor';
 import { formatBytes } from '../utils/helpers';
 import { notifyDownloadResult, saveFileBlob, shareFileBlob } from '../utils/download';
 import { getDocumentBlob } from '../utils/storage';
+import { iconChipClass, iconFgClass } from '../theme/iconColors';
+import { FileFormatGlyph, USE_AUTHENTIC_FORMAT_ICONS } from './FileFormatGlyph';
+import { ToolGlyph } from './ToolGlyph';
 
 interface CompressToolProps {
   t: TranslationStrings;
@@ -41,6 +44,7 @@ interface CompressToolProps {
   ) => Promise<void>;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
   initialMode?: 'all' | 'pdf' | 'image';
+  initialPdfFile?: { key: number; name: string; blob: Blob; pageCount?: number } | null;
 }
 
 interface SourceFileInfo {
@@ -59,6 +63,7 @@ export const CompressTool: React.FC<CompressToolProps> = ({
   onSaveOutput,
   onToast,
   initialMode = 'all',
+  initialPdfFile = null,
 }) => {
   const cs = t.compressStudio;
   const inputRef = useRef<HTMLInputElement>(null);
@@ -121,10 +126,14 @@ export const CompressTool: React.FC<CompressToolProps> = ({
       try {
         if (result.format === 'pdf') {
           const bytes = new Uint8Array(await result.blob.arrayBuffer());
-          const doc = await openPdfJsDocument(bytes);
-          const canvas = await renderPdfPageToCanvas(doc, 1, 1.0);
-          if (cancelled) return;
-          setPreviewUrl(canvas.toDataURL('image/jpeg', 0.85));
+          const { doc, destroy } = await openPdfJsDocumentWithCleanup(bytes);
+          try {
+            const canvas = await renderPdfPageToCanvas(doc, 1, 1.0);
+            if (cancelled) return;
+            setPreviewUrl(canvas.toDataURL('image/jpeg', 0.85));
+          } finally {
+            await destroy();
+          }
         } else {
           activeUrl = URL.createObjectURL(result.blob);
           if (!cancelled) setPreviewUrl(activeUrl);
@@ -139,6 +148,12 @@ export const CompressTool: React.FC<CompressToolProps> = ({
       if (activeUrl) URL.revokeObjectURL(activeUrl);
     };
   }, [result]);
+
+  useEffect(() => {
+    if (!initialPdfFile || initialMode === 'image') return;
+    void ingestFile(initialPdfFile.name, initialPdfFile.blob);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPdfFile?.key]);
 
   const ingestFile = async (name: string, blob: Blob) => {
     setErrorMsg(null);
@@ -288,7 +303,11 @@ export const CompressTool: React.FC<CompressToolProps> = ({
             onClick={() => inputRef.current?.click()}
             className="cutify-tool-interactive flex items-center gap-2 rounded-xl bg-theme-navy px-5 py-2.5 text-sm font-medium text-theme-on-navy hover:bg-theme-navy-hover"
           >
-            <Upload className="h-4 w-4" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
+            ) : (
+              <Upload className="h-4 w-4" />
+            )}
             {source ? cs.changeFile : t.common.uploadFile}
           </button>
           <p className="text-xs text-theme-muted">{cs.dropHint}</p>
@@ -297,7 +316,11 @@ export const CompressTool: React.FC<CompressToolProps> = ({
           {libraryFiles.length > 0 && (
             <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
               <span className="flex items-center gap-1 text-[11px] text-theme-muted">
-                <FolderOpen className="h-3.5 w-3.5" />
+                {USE_AUTHENTIC_FORMAT_ICONS ? (
+                  <ToolGlyph kind="documents" className="h-4 w-4 shrink-0" />
+                ) : (
+                  <FolderOpen className="h-3.5 w-3.5" />
+                )}
                 {t.tools.useLibraryDoc}:
               </span>
               {libraryFiles.slice(0, 4).map((doc) => (
@@ -317,7 +340,11 @@ export const CompressTool: React.FC<CompressToolProps> = ({
 
       {errorMsg && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] p-4 text-xs text-[var(--color-danger-text)]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          {USE_AUTHENTIC_FORMAT_ICONS ? (
+            <ToolGlyph kind="warning" className="mt-0.5 h-4 w-4 shrink-0" />
+          ) : (
+            <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${iconFgClass('rose')}`} />
+          )}
           <span>{errorMsg}</span>
         </div>
       )}
@@ -326,13 +353,27 @@ export const CompressTool: React.FC<CompressToolProps> = ({
       {source && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-theme-border bg-theme-surface p-4 text-theme-text shadow-xs">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-theme-soft text-theme-accent-text">
-              {source.format === 'pdf' ? (
-                <FileText className="h-5 w-5" />
-              ) : (
-                <FileImage className="h-5 w-5" />
-              )}
-            </span>
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+                <FileFormatGlyph
+                  kind={source.format === 'pdf' ? 'pdf' : 'image'}
+                  badge={source.format === 'pdf' ? undefined : formatBadge(source.format)}
+                  className="h-10 w-10"
+                />
+              </span>
+            ) : (
+              <span
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconChipClass(
+                  source.format === 'pdf' ? 'red' : 'blue'
+                )}`}
+              >
+                {source.format === 'pdf' ? (
+                  <FileText className="h-5 w-5" />
+                ) : (
+                  <FileImage className="h-5 w-5" />
+                )}
+              </span>
+            )}
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-theme-text">{source.name}</p>
               <p className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-theme-muted">
@@ -490,7 +531,18 @@ export const CompressTool: React.FC<CompressToolProps> = ({
               onClick={handleCompress}
               className="cutify-tool-interactive flex w-full items-center justify-center gap-2 rounded-xl bg-theme-accent px-5 py-3 text-sm font-semibold text-theme-on-accent hover:bg-theme-accent-hover active:bg-theme-accent-active disabled:bg-theme-disabled disabled:text-theme-disabled-text sm:w-auto"
             >
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Minimize2 className="h-4 w-4" />}
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : USE_AUTHENTIC_FORMAT_ICONS ? (
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-white/95">
+                  <ToolGlyph
+                    kind={source.format === 'pdf' ? 'compress-pdf' : 'compress-image'}
+                    className="h-4 w-4"
+                  />
+                </span>
+              ) : (
+                <Minimize2 className="h-4 w-4" />
+              )}
               {busy ? `${cs.compressing} ${progress}%` : cs.compressBtn}
             </button>
 
@@ -534,22 +586,34 @@ export const CompressTool: React.FC<CompressToolProps> = ({
           {/* Honest Status Banner */}
           {result.warnings.includes('target-unreachable') ? (
             <div className="flex items-start gap-2.5 rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-3 text-xs text-[var(--color-warning-text)]">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="warning" className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${iconFgClass('amber')}`} />
+              )}
               <span>{cs.targetMissed}</span>
             </div>
           ) : result.alreadyUnderTarget ? (
             <div className="flex items-start gap-2.5 rounded-xl border border-theme-border bg-theme-soft p-3 text-xs text-theme-text">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-text" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="info" className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <Info className={`mt-0.5 h-4 w-4 shrink-0 ${iconFgClass('blue')}`} />
+              )}
               <span>{cs.alreadyUnderTarget}</span>
             </div>
           ) : result.alreadyOptimal ? (
             <div className="flex items-start gap-2.5 rounded-xl border border-theme-border bg-theme-soft p-3 text-xs text-theme-text">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-text" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="info" className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <Info className={`mt-0.5 h-4 w-4 shrink-0 ${iconFgClass('blue')}`} />
+              )}
               <span>{cs.alreadyOptimal}</span>
             </div>
           ) : result.targetBytes && result.targetReached ? (
             <div className="flex items-start gap-2.5 rounded-xl border border-[var(--color-success-border)] bg-[var(--color-success-bg)] p-3 text-xs text-[var(--color-success-text)]">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <CheckCircle2 className={`mt-0.5 h-4 w-4 shrink-0 ${iconFgClass('green')}`} />
               <span>{cs.targetHit}</span>
             </div>
           ) : null}
@@ -611,7 +675,11 @@ export const CompressTool: React.FC<CompressToolProps> = ({
               }}
               className="cutify-tool-interactive flex items-center gap-1.5 rounded-xl bg-theme-accent px-4 py-2 text-xs font-semibold text-theme-on-accent hover:bg-theme-accent-hover active:bg-theme-accent-active"
             >
-              <Download className="h-3.5 w-3.5" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="download" className="h-4 w-4 shrink-0" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
               {t.common.download}
             </button>
             <button
@@ -622,7 +690,11 @@ export const CompressTool: React.FC<CompressToolProps> = ({
               }}
               className="cutify-tool-interactive flex items-center gap-1.5 rounded-xl border border-theme-border bg-theme-soft px-4 py-2 text-xs font-medium text-theme-text"
             >
-              <Share2 className="h-3.5 w-3.5" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="share" className="h-4 w-4 shrink-0" />
+              ) : (
+                <Share2 className="h-3.5 w-3.5" />
+              )}
               {t.common.share}
             </button>
           </div>

@@ -13,6 +13,11 @@ import {
 import { AppView, DocumentItem, ScanSessionMeta, ScannerKind } from '../types';
 import { TranslationStrings } from '../i18n/translations';
 import { formatBytes, formatDate } from '../utils/helpers';
+import { toolCardTouchProps } from '../utils/touchFeedback';
+import { getToolIconTone, iconChipClass, iconFgClass } from '../theme/iconColors';
+import { DocumentTypeIcon } from './DocumentTypeIcon';
+import { USE_AUTHENTIC_FORMAT_ICONS, renderToolGlyph } from './AppIconRegistry';
+import { ToolGlyph } from './ToolGlyph';
 
 interface HomeDashboardProps {
   t: TranslationStrings;
@@ -44,48 +49,55 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     title: string;
     desc: string;
     icon: React.ReactNode;
+    fallbackIcon: React.ReactNode;
     onClick: () => void;
   }[] = [
     {
       id: 'scan-doc',
       title: t.home.shortcuts.scanDoc,
       desc: t.home.shortcuts.scanDocDesc,
-      icon: <ScanText className="h-5 w-5" />,
+      icon: renderToolGlyph('scan-doc', 'h-10 w-10 drop-shadow-xs'),
+      fallbackIcon: <ScanText className="h-5 w-5" />,
       onClick: () => onStartScanner('document'),
     },
     {
       id: 'scan-book',
       title: t.home.shortcuts.scanBook,
       desc: t.home.shortcuts.scanBookDesc,
-      icon: <BookOpen className="h-5 w-5" />,
+      icon: renderToolGlyph('scan-book', 'h-10 w-10 drop-shadow-xs'),
+      fallbackIcon: <BookOpen className="h-5 w-5" />,
       onClick: () => onStartScanner('book'),
     },
     {
       id: 'scan-photo',
       title: t.home.shortcuts.scanPhoto,
       desc: t.home.shortcuts.scanPhotoDesc,
-      icon: <ImagePlus className="h-5 w-5" />,
+      icon: renderToolGlyph('scan-photo', 'h-10 w-10 drop-shadow-xs'),
+      fallbackIcon: <ImagePlus className="h-5 w-5" />,
       onClick: () => onStartScanner('photo'),
     },
     {
       id: 'open-pdf',
       title: t.home.shortcuts.openPdf,
       desc: t.home.shortcuts.openPdfDesc,
-      icon: <FileText className="h-5 w-5" />,
+      icon: renderToolGlyph('pdf-viewer', 'h-10 w-10 drop-shadow-xs'),
+      fallbackIcon: <FileText className="h-5 w-5" />,
       onClick: () => onNavigate('viewer'),
     },
     {
       id: 'all-tools',
       title: t.home.shortcuts.allTools,
       desc: t.home.shortcuts.allToolsDesc.replace('39', String(visibleToolCount)),
-      icon: <Wrench className="h-5 w-5" />,
+      icon: renderToolGlyph('all-tools', 'h-10 w-10 drop-shadow-xs'),
+      fallbackIcon: <Wrench className="h-5 w-5" />,
       onClick: () => onNavigate('tools'),
     },
     {
       id: 'recent-docs',
       title: t.home.shortcuts.recentDocs,
       desc: t.home.shortcuts.recentDocsDesc,
-      icon: <FolderOpen className="h-5 w-5" />,
+      icon: renderToolGlyph('documents', 'h-10 w-10 drop-shadow-xs'),
+      fallbackIcon: <FolderOpen className="h-5 w-5" />,
       onClick: () => onNavigate('documents'),
     },
   ];
@@ -101,9 +113,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           className="flex flex-col gap-4 rounded-2xl border border-theme-accent/40 bg-theme-surface p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-3.5">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-theme-accent text-theme-on-accent">
-              <RotateCcw className="h-4 w-4" />
-            </span>
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center">
+                <ToolGlyph kind="restore" className="h-9 w-9" />
+              </span>
+            ) : (
+              <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconChipClass('teal')}`}>
+                <RotateCcw className="h-4 w-4" />
+              </span>
+            )}
             <div>
               <h2 className="font-display text-sm font-semibold text-theme-text">
                 {t.home.recoveryBannerTitle}
@@ -154,11 +172,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             key={card.id}
             type="button"
             onClick={card.onClick}
-            className="cutify-tool-interactive group flex h-full flex-col justify-between rounded-2xl border border-theme-border bg-theme-surface p-5 text-left text-theme-text shadow-xs hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:border-theme-accent focus-visible:bg-theme-accent focus-visible:text-theme-on-accent active:border-theme-accent active:bg-theme-accent active:text-theme-on-accent"
+            {...toolCardTouchProps}
+            className="cutify-tool-interactive cutify-tool-card group flex h-full flex-col justify-between rounded-2xl border border-theme-border bg-theme-surface p-5 text-left text-theme-text shadow-xs hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:border-theme-accent focus-visible:bg-theme-accent focus-visible:text-theme-on-accent active:border-theme-accent active:bg-theme-accent active:text-theme-on-accent"
           >
             <div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-theme-soft text-theme-text transition-colors duration-200 group-hover:bg-white/20 group-hover:text-white group-focus-visible:bg-white/20 group-focus-visible:text-white group-active:bg-white/20 group-active:text-white">
-                {card.icon}
+              <div
+                className={
+                  USE_AUTHENTIC_FORMAT_ICONS
+                    ? 'flex h-11 w-11 items-center justify-center rounded-xl bg-theme-soft/70 p-0.5 ring-1 ring-inset ring-theme-border/60 transition-transform duration-150 group-hover:scale-105 group-hover:bg-white/95'
+                    : `flex h-10 w-10 items-center justify-center rounded-xl ${iconChipClass(getToolIconTone(card.id))}`
+                }
+              >
+                {USE_AUTHENTIC_FORMAT_ICONS ? card.icon : card.fallbackIcon}
               </div>
               <h3 className="mt-4 font-display text-base font-semibold text-theme-text transition-colors duration-200 group-hover:text-white group-focus-visible:text-white group-active:text-white">
                 {card.title}
@@ -169,7 +194,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </div>
             <div className="mt-5 flex items-center gap-1.5 text-xs font-semibold text-theme-accent-text transition-colors duration-200 group-hover:text-white group-focus-visible:text-white group-active:text-white">
               <span>{t.common.open}</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+              <ArrowRight className="cutify-tool-card-arrow h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
             </div>
           </button>
         ))}
@@ -219,11 +244,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenDocument(doc)}
-                        className="flex items-center gap-2 font-medium text-theme-text hover:text-theme-accent-text"
+                        className="flex items-center gap-2.5 font-medium text-theme-text hover:text-theme-accent-text"
                       >
-                        {doc.favorite && (
-                          <Star className="h-3.5 w-3.5 shrink-0 fill-theme-accent text-theme-accent" />
-                        )}
+                        <DocumentTypeIcon doc={doc} size="sm" chip />
+                        {doc.favorite &&
+                          (USE_AUTHENTIC_FORMAT_ICONS ? (
+                            <ToolGlyph kind="star-fav" className="h-4 w-4 shrink-0" />
+                          ) : (
+                            <Star className={`h-3.5 w-3.5 shrink-0 fill-current ${iconFgClass('amber')}`} />
+                          ))}
                         <span className="truncate max-w-[340px]">{doc.name}</span>
                       </button>
                     </td>

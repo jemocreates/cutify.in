@@ -4,19 +4,25 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  FileText,
   Loader2,
   Printer,
   Search,
+  Share2,
   Upload,
+  Wrench,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { BookmarkEntry, DocumentItem } from '../types';
 import { TranslationStrings } from '../i18n/translations';
-import { openPdfJsDocument, renderPdfPageToCanvas } from '../utils/pdfTools';
+import { openPdfJsDocumentWithCleanup, renderPdfPageToCanvas } from '../utils/pdfTools';
 import { generateId } from '../utils/helpers';
 import { notifyDownloadResult, saveFileBlob } from '../utils/download';
+import { iconChipClass, iconFgClass } from '../theme/iconColors';
+import { FileFormatGlyph, USE_AUTHENTIC_FORMAT_ICONS } from './FileFormatGlyph';
+import { ToolGlyph } from './ToolGlyph';
 
 interface PdfViewerProps {
   t: TranslationStrings;
@@ -25,6 +31,9 @@ interface PdfViewerProps {
   onLoadBlob: (blob: Blob, name: string, saveToLibrary?: boolean) => Promise<void>;
   onUpdateBookmarks: (docId: string, bookmarks: BookmarkEntry[]) => void;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+  embedded?: boolean;
+  onShare?: () => void;
+  onOpenInPdfTools?: () => void;
 }
 
 export const PdfViewer: React.FC<PdfViewerProps> = ({
@@ -34,6 +43,9 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   onLoadBlob,
   onUpdateBookmarks,
   onToast,
+  embedded = false,
+  onShare,
+  onOpenInPdfTools,
 }) => {
   const [pdfProxy, setPdfProxy] = useState<PDFDocumentProxy | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
@@ -48,18 +60,37 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
 
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const destroyPdfRef = useRef<(() => Promise<void>) | null>(null);
+  const loadSeqRef = useRef(0);
+
+  const destroyCurrentProxy = () => {
+    const destroyFn = destroyPdfRef.current;
+    destroyPdfRef.current = null;
+    if (destroyFn) {
+      destroyFn().catch(() => {});
+    }
+  };
 
   const loadDocument = async (blob: Blob, pwd?: string) => {
+    const seq = ++loadSeqRef.current;
     setRendering(true);
     setNeedsPassword(false);
     try {
       const bytes = new Uint8Array(await blob.arrayBuffer());
-      const doc = await openPdfJsDocument(bytes, pwd);
+      if (seq !== loadSeqRef.current) return;
+      const { doc, destroy } = await openPdfJsDocumentWithCleanup(bytes, pwd);
+      if (seq !== loadSeqRef.current) {
+        destroy().catch(() => {});
+        return;
+      }
+      destroyCurrentProxy();
+      destroyPdfRef.current = destroy;
       setPdfProxy(doc);
       setNumPages(doc.numPages);
       setPageNumber(1);
       setSearchMatches([]);
     } catch (err: any) {
+      if (seq !== loadSeqRef.current) return;
       if (err?.name === 'PasswordException') {
         setNeedsPassword(true);
         if (pwd) onToast(t.viewer.wrongPassword, 'error');
@@ -67,7 +98,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
         onToast(t.common.error, 'error');
       }
     } finally {
-      setRendering(false);
+      if (seq === loadSeqRef.current) setRendering(false);
     }
   };
 
@@ -75,9 +106,15 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     if (activeBlob) {
       loadDocument(activeBlob);
     } else {
+      loadSeqRef.current += 1;
+      destroyCurrentProxy();
       setPdfProxy(null);
       setNumPages(0);
     }
+    return () => {
+      loadSeqRef.current += 1;
+      destroyCurrentProxy();
+    };
   }, [activeBlob]);
 
   useEffect(() => {
@@ -130,6 +167,15 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     return (
       <div className="rounded-2xl border border-theme-border bg-theme-surface px-6 py-16 text-center text-theme-text shadow-xs">
         <input ref={fileInputRef} type="file" accept="application/pdf,.pdf" onChange={handleOpenFile} className="hidden" />
+        {USE_AUTHENTIC_FORMAT_ICONS ? (
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center">
+            <FileFormatGlyph kind="pdf" className="h-14 w-14 drop-shadow-xs" />
+          </div>
+        ) : (
+          <div className={`mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl ${iconChipClass('red')}`}>
+            <FileText className="h-7 w-7" strokeWidth={1.65} />
+          </div>
+        )}
         <h2 className="font-display text-xl font-semibold text-theme-text">
           {t.viewer.emptyTitle}
         </h2>
@@ -142,7 +188,11 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             onClick={() => fileInputRef.current?.click()}
             className="cutify-tool-interactive flex items-center gap-2 rounded-xl bg-theme-accent px-5 py-2.5 text-sm font-medium text-theme-on-accent hover:bg-theme-accent-hover active:bg-theme-accent-active"
           >
-            <Upload className="h-4 w-4" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
+            ) : (
+              <Upload className="h-4 w-4" />
+            )}
             {t.viewer.openLocalPdf}
           </button>
         </div>
@@ -156,20 +206,33 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
 
       {/* Toolbar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-theme-border bg-theme-surface p-3 text-theme-text shadow-xs">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            aria-label={t.viewer.openLocalPdf}
-            className="cutify-tool-interactive flex h-8 items-center gap-1.5 rounded-xl bg-theme-navy px-2.5 text-xs font-medium text-theme-on-navy hover:bg-theme-navy-hover"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t.common.open}</span>
-          </button>
-          <span className="max-w-[200px] truncate text-xs font-semibold text-theme-text">
-            {activeDoc?.name}
-          </span>
-        </div>
+        {!embedded && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              aria-label={t.viewer.openLocalPdf}
+              className="cutify-tool-interactive flex h-8 items-center gap-1.5 rounded-xl bg-theme-navy px-2.5 text-xs font-medium text-theme-on-navy hover:bg-theme-navy-hover"
+            >
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
+              ) : (
+                <Upload className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">{t.common.open}</span>
+            </button>
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <FileFormatGlyph kind="pdf" className="h-7 w-7 shrink-0" />
+            ) : (
+              <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${iconChipClass('red')}`}>
+                <FileText className="h-4 w-4" />
+              </span>
+            )}
+            <span className="max-w-[200px] truncate text-xs font-semibold text-theme-text">
+              {activeDoc?.name}
+            </span>
+          </div>
+        )}
 
         {/* Page Nav */}
         <div className="flex items-center gap-1.5">
@@ -221,33 +284,75 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             type="button"
             aria-label={t.viewer.bookmarks}
             onClick={() => setShowBookmarks((v) => !v)}
-            className={`rounded-xl border p-1.5 transition-colors hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent ${
+            className={`rounded-xl border p-1.5 transition-colors hover:border-theme-accent ${
               showBookmarks
                 ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
-                : 'border-theme-border bg-theme-soft text-theme-text'
+                : `border-theme-border bg-theme-soft ${iconFgClass('amber')}`
             }`}
           >
-            <Bookmark className="h-4 w-4" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="bookmarks" className="h-4 w-4" />
+            ) : (
+              <Bookmark className="h-4 w-4" />
+            )}
           </button>
           <button
             type="button"
             aria-label={t.viewer.print}
             onClick={() => window.print()}
-            className="rounded-xl border border-theme-border bg-theme-soft p-1.5 text-theme-text transition-colors hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
+            className={`rounded-xl border border-theme-border bg-theme-soft p-1.5 ${iconFgClass('cyan')} transition-colors hover:border-theme-accent`}
           >
-            <Printer className="h-4 w-4" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="print" className="h-4 w-4" />
+            ) : (
+              <Printer className="h-4 w-4" />
+            )}
           </button>
-          <button
-            type="button"
-            aria-label={t.common.download}
-            onClick={async () => {
-              const result = await saveFileBlob(activeBlob, activeDoc?.name || 'document.pdf');
-              notifyDownloadResult(result, t, onToast);
-            }}
-            className="rounded-xl bg-theme-accent p-1.5 text-theme-on-accent transition-colors hover:bg-theme-accent-hover active:bg-theme-accent-active"
-          >
-            <Download className="h-4 w-4" />
-          </button>
+          {!embedded && onOpenInPdfTools && (
+            <button
+              type="button"
+              aria-label={t.nav.tools}
+              onClick={onOpenInPdfTools}
+              className={`rounded-xl border border-theme-border bg-theme-soft p-1.5 ${iconFgClass('orange')} transition-colors hover:border-theme-accent`}
+            >
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="tools" className="h-4 w-4" />
+              ) : (
+                <Wrench className="h-4 w-4" />
+              )}
+            </button>
+          )}
+          {!embedded && onShare && (
+            <button
+              type="button"
+              aria-label={t.common.share}
+              onClick={onShare}
+              className="rounded-xl border border-theme-border bg-theme-soft p-1.5 text-theme-text transition-colors hover:border-theme-accent"
+            >
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="share" className="h-4 w-4" />
+              ) : (
+                <Share2 className="h-4 w-4" />
+              )}
+            </button>
+          )}
+          {!embedded && (
+            <button
+              type="button"
+              aria-label={t.common.download}
+              onClick={async () => {
+                const result = await saveFileBlob(activeBlob, activeDoc?.name || 'document.pdf');
+                notifyDownloadResult(result, t, onToast);
+              }}
+              className="rounded-xl bg-theme-accent p-1.5 text-theme-on-accent transition-colors hover:bg-theme-accent-hover active:bg-theme-accent-active"
+            >
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="download" className="h-4 w-4" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+            </button>
+          )}
         </div>
       </div>
 
@@ -260,7 +365,13 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
         className="no-print flex flex-wrap items-center gap-2"
       >
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted" />
+          {USE_AUTHENTIC_FORMAT_ICONS ? (
+            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">
+              <ToolGlyph kind="search" className="h-4 w-4" />
+            </span>
+          ) : (
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted" />
+          )}
           <input
             type="search"
             value={searchQuery}

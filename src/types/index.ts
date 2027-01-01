@@ -168,7 +168,21 @@ export interface DocumentItem {
   id: string;
   name: string;
   mimeType: string;
-  kind: 'pdf' | 'scan' | 'photo' | 'image' | 'text' | 'zip' | 'vault';
+  kind:
+    | 'pdf'
+    | 'scan'
+    | 'photo'
+    | 'image'
+    | 'text'
+    | 'zip'
+    | 'vault'
+    | 'docx'
+    | 'xlsx'
+    | 'csv'
+    | 'pptx'
+    | 'html'
+    | 'audio'
+    | 'video';
   size: number;
   pageCount?: number;
   folderId: string | null;

@@ -1,0 +1,70 @@
+<!--
+  Reference AndroidManifest.xml configuration for Cutify Open With support.
+  Merge into android/app/src/main/AndroidManifest.xml inside <activity android:name=".MainActivity">.
+
+  Notes:
+  - Set android:launchMode="singleTask" so opening files while Cutify is already running
+    delivers them via MainActivity.onNewIntent instead of spawning duplicate activities.
+  - Only formats that Cutify genuinely opens are declared:
+      PDF (application/pdf, .pdf) -> PDF Viewer
+      Images (image/jpeg, image/png, image/webp, .jpg/.jpeg/.png/.webp) -> Image Resize & Crop
+  - TXT, DOCX, XLSX, and PPTX are intentionally omitted because Cutify only exports those
+    formats and does not have a viewer or importer for them.
+  - No READ_EXTERNAL_STORAGE / MANAGE_EXTERNAL_STORAGE permission is required because
+    Android grants temporary read access via FLAG_GRANT_READ_URI_PERMISSION on content:// URIs.
+-->
+<activity
+    android:name=".MainActivity"
+    android:launchMode="singleTask"
+    android:exported="true">
+
+    <!-- Standard launcher intent -->
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent-filter>
+
+    <!-- Open PDF files by MIME type (content:// and file://) -->
+    <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="content" />
+        <data android:scheme="file" />
+        <data android:mimeType="application/pdf" />
+    </intent-filter>
+
+    <!-- Open supported image files by MIME type (JPG/JPEG, PNG, WEBP) -->
+    <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="content" />
+        <data android:scheme="file" />
+        <data android:mimeType="image/jpeg" />
+        <data android:mimeType="image/png" />
+        <data android:mimeType="image/webp" />
+    </intent-filter>
+
+    <!-- Extension fallback for file managers sending application/octet-stream -->
+    <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="content" />
+        <data android:scheme="file" />
+        <data android:host="*" />
+        <data android:mimeType="application/octet-stream" />
+        <data android:pathPattern=".*\\.pdf" />
+        <data android:pathPattern=".*\\.PDF" />
+        <data android:pathPattern=".*\\.jpg" />
+        <data android:pathPattern=".*\\.JPG" />
+        <data android:pathPattern=".*\\.jpeg" />
+        <data android:pathPattern=".*\\.JPEG" />
+        <data android:pathPattern=".*\\.png" />
+        <data android:pathPattern=".*\\.PNG" />
+        <data android:pathPattern=".*\\.webp" />
+        <data android:pathPattern=".*\\.WEBP" />
+    </intent-filter>
+
+</activity>

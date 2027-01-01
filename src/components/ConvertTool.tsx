@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -27,6 +27,9 @@ import { getPdfPageCount } from '../utils/pdfTools';
 import { formatBytes } from '../utils/helpers';
 import { notifyDownloadResult, saveFileBlob, shareFileBlob } from '../utils/download';
 import { getDocumentBlob } from '../utils/storage';
+import { getConversionIconTone, iconChipClass, iconFgClass } from '../theme/iconColors';
+import { USE_AUTHENTIC_FORMAT_ICONS, renderConversionGlyph } from './AppIconRegistry';
+import { ToolGlyph } from './ToolGlyph';
 
 interface ConvertToolProps {
   t: TranslationStrings;
@@ -39,6 +42,7 @@ interface ConvertToolProps {
   ) => Promise<void>;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
   initialConversion?: ConversionId;
+  initialPdfFile?: { key: number; name: string; blob: Blob; pageCount?: number } | null;
 }
 
 interface InputFileEntry {
@@ -50,6 +54,9 @@ interface InputFileEntry {
 }
 
 function getConversionIcon(id: ConversionId) {
+  if (USE_AUTHENTIC_FORMAT_ICONS) {
+    return renderConversionGlyph(id, 'h-7 w-7');
+  }
   if (id === 'pdf-to-xlsx') return <FileSpreadsheet className="h-4 w-4" />;
   if (id === 'pdf-to-pptx') return <Presentation className="h-4 w-4" />;
   if (id === 'pdf-to-docx') return <FileText className="h-4 w-4" />;
@@ -63,6 +70,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
   onSaveOutput,
   onToast,
   initialConversion = 'pdf-to-docx',
+  initialPdfFile = null,
 }) => {
   const cv = t.convertStudio;
   const inputRef = useRef<HTMLInputElement>(null);
@@ -87,6 +95,33 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
   const activeMeta = CONVERSION_LIST.find((c) => c.id === conversionId)!;
   const pdfConversions = CONVERSION_LIST.filter((c) => c.group === 'pdf');
   const imgConversions = CONVERSION_LIST.filter((c) => c.group === 'image');
+
+  useEffect(() => {
+    if (!initialPdfFile || activeMeta.group !== 'pdf') return;
+    let cancelled = false;
+    (async () => {
+      let pageCount = initialPdfFile.pageCount;
+      if (!pageCount) {
+        pageCount = await getPdfPageCount(initialPdfFile.blob).catch(() => undefined);
+      }
+      if (cancelled) return;
+      setFiles([
+        {
+          name: initialPdfFile.name,
+          blob: initialPdfFile.blob,
+          type: initialPdfFile.blob.type || 'application/pdf',
+          size: initialPdfFile.blob.size,
+          pageCount,
+        },
+      ]);
+      setErrorMsg(null);
+      setResult(null);
+      setProgress(0);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialPdfFile, activeMeta.group]);
 
   const compatibleLibraryDocs = documents.filter((d) => {
     if (activeMeta.group === 'pdf') return d.kind === 'pdf' || d.name.toLowerCase().endsWith('.pdf');
@@ -245,7 +280,19 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
                       : 'border-theme-border bg-theme-soft text-theme-text'
                   }`}
                 >
-                  <span className="shrink-0 opacity-90">{getConversionIcon(item.id)}</span>
+                  <span
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                      USE_AUTHENTIC_FORMAT_ICONS
+                        ? active
+                          ? 'bg-white/95 shadow-xs'
+                          : 'bg-theme-surface/80 ring-1 ring-inset ring-theme-border/60'
+                        : active
+                          ? 'bg-white/20 text-current'
+                          : iconChipClass(getConversionIconTone(item.id))
+                    }`}
+                  >
+                    {getConversionIcon(item.id)}
+                  </span>
                   <span className="truncate">{cv.items[item.id].name}</span>
                 </button>
               );
@@ -271,7 +318,19 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
                       : 'border-theme-border bg-theme-soft text-theme-text'
                   }`}
                 >
-                  <span className="shrink-0 opacity-90">{getConversionIcon(item.id)}</span>
+                  <span
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                      USE_AUTHENTIC_FORMAT_ICONS
+                        ? active
+                          ? 'bg-white/95 shadow-xs'
+                          : 'bg-theme-surface/80 ring-1 ring-inset ring-theme-border/60'
+                        : active
+                          ? 'bg-white/20 text-current'
+                          : iconChipClass(getConversionIconTone(item.id))
+                    }`}
+                  >
+                    {getConversionIcon(item.id)}
+                  </span>
                   <span className="truncate">{cv.items[item.id].name}</span>
                 </button>
               );
@@ -317,7 +376,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
               onClick={() => inputRef.current?.click()}
               className="cutify-tool-interactive flex items-center gap-2 rounded-xl bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy hover:bg-theme-navy-hover"
             >
-              <Upload className="h-4 w-4" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
               {files.length > 0 && activeMeta.multiple ? cv.addMoreImages : t.common.uploadFile}
             </button>
             <p className="text-xs text-theme-muted">{cv.dropHint}</p>
@@ -325,7 +388,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
             {compatibleLibraryDocs.length > 0 && (
               <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
                 <span className="flex items-center gap-1 text-[11px] text-theme-muted">
-                  <FolderOpen className="h-3.5 w-3.5" />
+                  {USE_AUTHENTIC_FORMAT_ICONS ? (
+                    <ToolGlyph kind="documents" className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <FolderOpen className="h-3.5 w-3.5" />
+                  )}
                   {t.tools.useLibraryDoc}:
                 </span>
                 {compatibleLibraryDocs.slice(0, 4).map((doc) => (
@@ -358,9 +425,13 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
                   type="button"
                   aria-label={t.common.delete}
                   onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
-                  className="rounded-lg p-1 text-theme-accent-text hover:bg-theme-accent-soft"
+                  className={`rounded-lg p-1 ${iconFgClass('rose')} hover:bg-theme-accent-soft`}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  {USE_AUTHENTIC_FORMAT_ICONS ? (
+                    <ToolGlyph kind="trash" className="h-4 w-4" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
                 </button>
               </li>
             ))}
@@ -369,7 +440,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
 
         {errorMsg && (
           <div className="flex items-start gap-2 rounded-xl border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] p-3 text-xs text-[var(--color-danger-text)]">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            {USE_AUTHENTIC_FORMAT_ICONS ? (
+              <ToolGlyph kind="warning" className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
             <span>{errorMsg}</span>
           </div>
         )}
@@ -500,6 +575,10 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
             >
               {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
+              ) : USE_AUTHENTIC_FORMAT_ICONS ? (
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-white/95">
+                  <ToolGlyph kind="convert" className="h-4 w-4" />
+                </span>
               ) : (
                 <ArrowLeftRight className="h-4 w-4" />
               )}
@@ -561,7 +640,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
                 }}
                 className="cutify-tool-interactive flex items-center gap-1.5 rounded-xl bg-theme-accent px-4 py-2 text-xs font-semibold text-theme-on-accent hover:bg-theme-accent-hover active:bg-theme-accent-active"
               >
-                <Download className="h-3.5 w-3.5" />
+                {USE_AUTHENTIC_FORMAT_ICONS ? (
+                  <ToolGlyph kind="download" className="h-4 w-4 shrink-0" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
                 {result.images && result.images.length > 1 ? cv.downloadAllZip : cv.downloadFile}
               </button>
               <button
@@ -572,7 +655,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
                 }}
                 className="cutify-tool-interactive flex items-center gap-1.5 rounded-xl border border-theme-border bg-theme-soft px-3.5 py-2 text-xs font-medium text-theme-text"
               >
-                <Share2 className="h-3.5 w-3.5" />
+                {USE_AUTHENTIC_FORMAT_ICONS ? (
+                  <ToolGlyph kind="share" className="h-4 w-4 shrink-0" />
+                ) : (
+                  <Share2 className="h-3.5 w-3.5" />
+                )}
                 {t.common.share}
               </button>
             </div>
@@ -584,7 +671,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
               key={code}
               className="flex items-start gap-2 rounded-xl border border-theme-border bg-theme-soft p-3 text-xs text-theme-text"
             >
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-text" />
+              {USE_AUTHENTIC_FORMAT_ICONS ? (
+                <ToolGlyph kind="info" className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <Info className={`mt-0.5 h-4 w-4 shrink-0 ${iconFgClass('blue')}`} />
+              )}
               <span>
                 {code === 'scanned-pages-embedded'
                   ? cv.warnScannedEmbedded

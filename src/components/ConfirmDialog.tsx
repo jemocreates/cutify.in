@@ -1,4 +1,8 @@
 import React, { useEffect, useRef } from 'react';
+import { AlertTriangle, Info } from 'lucide-react';
+import { iconChipClass } from '../theme/iconColors';
+import { USE_AUTHENTIC_FORMAT_ICONS } from './FileFormatGlyph';
+import { ToolGlyph } from './ToolGlyph';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -43,12 +47,35 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       aria-labelledby="confirm-dialog-title"
     >
       <div className="w-full max-w-md rounded-2xl border border-theme-border bg-theme-surface p-6 shadow-xl">
-        <h2
-          id="confirm-dialog-title"
-          className="font-display text-lg font-semibold text-theme-text"
-        >
-          {title}
-        </h2>
+        <div className="flex items-center gap-3">
+          {USE_AUTHENTIC_FORMAT_ICONS ? (
+            <span
+              aria-hidden="true"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-theme-soft/80 ring-1 ring-inset ring-theme-border/60"
+            >
+              <ToolGlyph kind={destructive ? 'warning' : 'info'} className="h-7 w-7" />
+            </span>
+          ) : (
+            <span
+              aria-hidden="true"
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconChipClass(
+                destructive ? 'rose' : 'blue'
+              )}`}
+            >
+              {destructive ? (
+                <AlertTriangle className="h-4 w-4" />
+              ) : (
+                <Info className="h-4 w-4" />
+              )}
+            </span>
+          )}
+          <h2
+            id="confirm-dialog-title"
+            className="font-display text-lg font-semibold text-theme-text"
+          >
+            {title}
+          </h2>
+        </div>
         <p className="mt-2 text-sm leading-relaxed text-theme-muted">
           {description}
         </p>
