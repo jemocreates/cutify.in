@@ -15,7 +15,6 @@ import {
 import { DocumentItem } from '../types';
 import { TranslationStrings } from '../i18n/translations';
 import {
-  COMPRESS_PRESET_TARGETS,
   CompressFormat,
   CompressQualityPreset,
   CompressResult,
@@ -72,9 +71,7 @@ export const CompressTool: React.FC<CompressToolProps> = ({
   const [dragging, setDragging] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [targetMode, setTargetMode] = useState<'none' | 'preset' | 'custom'>('none');
-  const [selectedPresetBytes, setSelectedPresetBytes] = useState<number>(500 * 1024);
-  const [customValue, setCustomValue] = useState<string>('300');
+  const [customValue, setCustomValue] = useState<string>('');
   const [customUnit, setCustomUnit] = useState<'KB' | 'MB'>('KB');
 
   const [qualityPreset, setQualityPreset] = useState<CompressQualityPreset>('medium');
@@ -214,12 +211,11 @@ export const CompressTool: React.FC<CompressToolProps> = ({
     await ingestFile(doc.name, blob);
   };
 
+  const parsedCustomValue = customValue.trim() === '' ? null : Number(customValue);
   const activeTargetBytes =
-    targetMode === 'preset'
-      ? selectedPresetBytes
-      : targetMode === 'custom'
-        ? parseTargetBytes(Number(customValue), customUnit)
-        : null;
+    parsedCustomValue !== null && Number.isFinite(parsedCustomValue) && parsedCustomValue > 0
+      ? parseTargetBytes(parsedCustomValue, customUnit)
+      : null;
 
   const handleCompress = async () => {
     if (!source) return;
@@ -400,88 +396,45 @@ export const CompressTool: React.FC<CompressToolProps> = ({
       {/* Compression Settings */}
       {source && (
         <div className="space-y-5 rounded-2xl border border-theme-border bg-theme-surface p-5 text-theme-text shadow-xs">
-          {/* Target File Size */}
+          {/* Optional custom target size — no fixed KB/MB presets */}
           <div className="space-y-2.5">
             <div>
-              <h3 className="font-display text-sm font-semibold text-theme-text">{cs.targetSizeTitle}</h3>
+              <h3 className="font-display text-sm font-semibold text-theme-text">
+                {cs.targetSizeTitle} <span className="font-normal text-theme-muted">({t.common.optional})</span>
+              </h3>
               <p className="mt-0.5 text-[11px] leading-relaxed text-theme-muted">
                 {cs.targetSizeHint}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setTargetMode('none')}
-                className={`cutify-tool-interactive rounded-xl border px-3 py-1.5 text-xs font-medium ${
-                  targetMode === 'none'
-                    ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
-                    : 'border-theme-border bg-theme-soft text-theme-text'
-                }`}
-              >
-                {cs.noTarget}
-              </button>
-              {COMPRESS_PRESET_TARGETS.map((p) => {
-                const active = targetMode === 'preset' && selectedPresetBytes === p.bytes;
-                return (
+            <div className="flex max-w-xs items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                step="any"
+                value={customValue}
+                onChange={(e) => setCustomValue(e.target.value)}
+                className="w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 font-mono text-sm text-theme-text"
+                placeholder={cs.customTarget}
+                aria-label={cs.targetSizeTitle}
+              />
+              <div className="flex shrink-0 overflow-hidden rounded-xl border border-theme-border bg-theme-soft">
+                {(['KB', 'MB'] as const).map((u) => (
                   <button
-                    key={p.label}
+                    key={u}
                     type="button"
-                    onClick={() => {
-                      setTargetMode('preset');
-                      setSelectedPresetBytes(p.bytes);
-                    }}
-                    className={`cutify-tool-interactive rounded-xl border px-3 py-1.5 font-mono text-xs font-medium ${
-                      active
-                        ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
-                        : 'border-theme-border bg-theme-soft text-theme-text'
+                    onClick={() => setCustomUnit(u)}
+                    aria-pressed={customUnit === u}
+                    className={`px-3 py-2 font-mono text-xs font-semibold ${
+                      customUnit === u
+                        ? 'bg-theme-accent text-theme-on-accent'
+                        : 'text-theme-muted'
                     }`}
                   >
-                    {p.label}
+                    {u}
                   </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => setTargetMode('custom')}
-                className={`cutify-tool-interactive rounded-xl border px-3 py-1.5 text-xs font-medium ${
-                  targetMode === 'custom'
-                    ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
-                    : 'border-theme-border bg-theme-soft text-theme-text'
-                }`}
-              >
-                {cs.customTarget}
-              </button>
-            </div>
-
-            {targetMode === 'custom' && (
-              <div className="mt-2 flex max-w-xs items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  step="any"
-                  value={customValue}
-                  onChange={(e) => setCustomValue(e.target.value)}
-                  className="w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 font-mono text-sm text-theme-text"
-                  placeholder="300"
-                />
-                <div className="flex shrink-0 overflow-hidden rounded-xl border border-theme-border bg-theme-soft">
-                  {(['KB', 'MB'] as const).map((u) => (
-                    <button
-                      key={u}
-                      type="button"
-                      onClick={() => setCustomUnit(u)}
-                      className={`px-3 py-2 font-mono text-xs font-semibold ${
-                        customUnit === u
-                          ? 'bg-theme-accent text-theme-on-accent'
-                          : 'text-theme-muted'
-                      }`}
-                    >
-                      {u}
-                    </button>
-                  ))}
-                </div>
+                ))}
               </div>
-            )}
+            </div>
           </div>
 
           {/* Quality Presets & Slider */}

@@ -72,6 +72,11 @@ export function handleHardwareBackAction(deps: BackNavigationDeps): HardwareBack
   return 'go-home';
 }
 
+/** True when a browser Back/Forward event must be paused for an unsaved spreadsheet. */
+export function shouldDeferDirtyPopState(activeView: AppView, isDirty: boolean): boolean {
+  return activeView === 'viewer' && isDirty;
+}
+
 export interface PopStateDocDeps<TDoc extends { id: string }, TBlob> {
   docId: string | null;
   findInMemory: (id: string) => TDoc | undefined;
@@ -104,15 +109,14 @@ export async function resolveViewerDocForPopState<TDoc extends { id: string }, T
     return false;
   }
 
-  if (doc && blob) {
-    deps.onResolve(doc, blob);
-    return true;
-  }
-  if (!doc && !blob) {
+  // A viewer history entry is valid only when both metadata and bytes exist.
+  // Never expose a stale/orphaned blob or metadata from a different document.
+  if (!doc || !blob) {
     deps.onResolve(null, null);
     return false;
   }
-  deps.onResolve(doc ?? null, blob ?? null);
-  return Boolean(blob);
+
+  deps.onResolve(doc, blob);
+  return true;
 }
 

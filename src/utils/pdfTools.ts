@@ -90,20 +90,25 @@ export async function renderPdfPageToCanvas(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+  try {
+    await page.render({ canvasContext: ctx, viewport, canvas }).promise;
 
-  if (grayscale) {
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const d = imgData.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
-      d[i] = lum;
-      d[i + 1] = lum;
-      d[i + 2] = lum;
+    if (grayscale) {
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+        d[i] = lum;
+        d[i + 1] = lum;
+        d[i + 2] = lum;
+      }
+      ctx.putImageData(imgData, 0, 0);
     }
-    ctx.putImageData(imgData, 0, 0);
+    return canvas;
+  } finally {
+    // Release per-page operator lists and graphics resources after the canvas is rendered.
+    page.cleanup();
   }
-  return canvas;
 }
 
 export async function getPdfPageCount(blob: Blob): Promise<number> {

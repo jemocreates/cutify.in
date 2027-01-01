@@ -56,14 +56,15 @@ const SAFE_PHONE_RE = /^\+[\d\s-]{7,20}$/;
  */
 export function isFormulaInjectionRisk(value: string): boolean {
   if (!value) return false;
-  const first = value[0];
-  // Control characters at start can hide formulas from naive checks
-  if (first === '\t' || first === '\r' || first === '\n') return true;
 
-  const trimmedStart = value.replace(/^[ \t\r\n]+/, '');
+  // Treat leading control/Unicode whitespace as suspicious: spreadsheet apps may
+  // ignore some of these characters before evaluating a formula.
+  const hasLeadingControl = /^[\u0000-\u001f\u007f]/.test(value);
+  const trimmedStart = value.replace(/^[\s\u0000-\u001f\u007f\uFEFF\u200B\u2060]+/u, '');
   if (!trimmedStart) return false;
-  const lead = trimmedStart[0];
+  if (hasLeadingControl) return true;
 
+  const lead = trimmedStart[0];
   if (lead === '=' || lead === '@') {
     return true;
   }

@@ -6,8 +6,15 @@ import {
   CutifyHistoryState,
   handleHardwareBackAction,
   resolveViewerDocForPopState,
+  shouldDeferDirtyPopState,
 } from './navigation';
 import type { DocumentItem } from '../types';
+
+test('dirty spreadsheet defers browser Back/Forward until the user confirms discard', () => {
+  assert.equal(shouldDeferDirtyPopState('viewer', true), true);
+  assert.equal(shouldDeferDirtyPopState('viewer', false), false);
+  assert.equal(shouldDeferDirtyPopState('documents', true), false);
+});
 
 test('defines valid initial history state structure', () => {
   const defaultState: CutifyHistoryState = {
@@ -285,4 +292,29 @@ test('resolveViewerDocForPopState clears viewer when docId is null and drops sta
   });
   assert.equal(staleOk, false);
   assert.equal(staleCalled, false);
+});
+
+test('resolveViewerDocForPopState clears both values when either lookup is missing', async () => {
+  const doc = makeDoc('doc_a', 'alpha.pdf');
+  const blob = new Blob(['A'], { type: 'application/pdf' });
+
+  for (const scenario of ['missing-doc', 'missing-blob'] as const) {
+    let resolvedDoc: DocumentItem | null = doc;
+    let resolvedBlob: Blob | null = blob;
+    const ok = await resolveViewerDocForPopState<DocumentItem, Blob>({
+      docId: 'doc_a',
+      findInMemory: () => (scenario === 'missing-doc' ? undefined : doc),
+      fetchDoc: async () => (scenario === 'missing-doc' ? undefined : doc),
+      fetchBlob: async () => (scenario === 'missing-blob' ? undefined : blob),
+      isStillCurrent: () => true,
+      onResolve: (nextDoc, nextBlob) => {
+        resolvedDoc = nextDoc;
+        resolvedBlob = nextBlob;
+      },
+    });
+
+    assert.equal(ok, false);
+    assert.equal(resolvedDoc, null);
+    assert.equal(resolvedBlob, null);
+  }
 });
