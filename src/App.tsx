@@ -692,43 +692,51 @@ export default function App() {
   useEffect(() => {
     return subscribeToOpenWithFiles({
       onFile: async (file) => {
-        try {
-          if (file.target === 'pdf-viewer') {
-            const pageCount = await getPdfPageCount(file.blob).catch(() => undefined);
-            const saved = await storeBlobAsDocument(
-              file.blob,
-              file.name,
-              'pdf',
-              'imported',
-              null,
-              pageCount
-            );
-            setViewerDoc(saved);
-            setViewerBlob(file.blob);
-            pushNavigationState({
-              view: 'viewer',
-              docId: saved.id,
-              toolLaunch: null,
-            });
-            setActiveView('viewer');
-            window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-            return;
-          }
+        // Native ACTION_VIEW / Open With can replace the current viewer document too.
+        // Route it through the same unsaved-changes guard as browser file picking.
+        const openAction = async () => {
+          try {
+            if (file.target === 'pdf-viewer') {
+              const pageCount = await getPdfPageCount(file.blob).catch(() => undefined);
+              const saved = await storeBlobAsDocument(
+                file.blob,
+                file.name,
+                'pdf',
+                'imported',
+                null,
+                pageCount
+              );
+              setViewerDoc(saved);
+              setViewerBlob(file.blob);
+              pushNavigationState({
+                view: 'viewer',
+                docId: saved.id,
+                toolLaunch: null,
+              });
+              setActiveView('viewer');
+              window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+              return;
+            }
 
-          await storeBlobAsDocument(file.blob, file.name, 'image', 'imported', null);
-          const launchKey = Date.now();
-          setIncomingImageFile({ key: launchKey, name: file.name, blob: file.blob });
-          const launch = { toolId: 'image-editor' as PdfToolId };
-          pushNavigationState({
-            view: 'tools',
-            toolLaunch: launch,
-          });
-          setActiveToolLaunch({ ...launch, key: launchKey });
-          setActiveView('tools');
-          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-        } catch {
-          showToast(t.common.error, 'error');
-        }
+            await storeBlobAsDocument(file.blob, file.name, 'image', 'imported', null);
+            const launchKey = Date.now();
+            setIncomingImageFile({ key: launchKey, name: file.name, blob: file.blob });
+            const launch = { toolId: 'image-editor' as PdfToolId };
+            pushNavigationState({
+              view: 'tools',
+              toolLaunch: launch,
+            });
+            setActiveToolLaunch({ ...launch, key: launchKey });
+            setActiveView('tools');
+            window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+          } catch {
+            showToast(t.common.error, 'error');
+          }
+        };
+
+        requestWithUnsavedGuard(() => {
+          void openAction();
+        });
       },
       onError: (reason) => {
         showToast(
