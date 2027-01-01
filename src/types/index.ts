@@ -40,8 +40,10 @@ export type PdfToolCategory =
   | 'security'
   | 'conversion';
 
+export type ToolAvailability = 'offline' | 'online';
+
 export type PdfToolId =
-  // Editing (9)
+  // Editing (10)
   | 'merge'
   | 'split'
   | 'delete-pages'
@@ -51,6 +53,7 @@ export type PdfToolId =
   | 'watermark'
   | 'page-numbers'
   | 'bookmarks'
+  | 'pdf-redact-crop'
   // Optimization (4)
   | 'compress'
   | 'grayscale'
@@ -60,17 +63,20 @@ export type PdfToolId =
   | 'protect'
   | 'unlock'
   | 'metadata'
-  // Conversion (5)
+  // Conversion (7)
+  | 'convert'
   | 'pdf-to-image'
   | 'image-to-pdf'
   | 'pdf-to-zip'
   | 'extract-images'
-  | 'pdf-to-text';
+  | 'pdf-to-text'
+  | 'image-editor';
 
 export interface PdfToolDefinition {
   id: PdfToolId;
   category: Exclude<PdfToolCategory, 'all'>;
   icon: string;
+  availability?: ToolAvailability;
 }
 
 export interface Point2D {

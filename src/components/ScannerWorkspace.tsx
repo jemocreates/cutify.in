@@ -66,7 +66,6 @@ import {
 } from '../utils/storage';
 import { bundleImagesToZip } from '../utils/pdfTools';
 import {
-  downloadBlob,
   ensureExtension,
   estimatePdfExportBytes,
   formatBytes,
@@ -75,6 +74,7 @@ import {
   reorderArray,
   sanitizeFileName,
 } from '../utils/helpers';
+import { notifyDownloadResult, saveFileBlob } from '../utils/download';
 import { InteractiveCropOverlay } from './InteractiveCropOverlay';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -1224,7 +1224,11 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
         await onSaveExportedDoc(outBlob, outName, docKind, collected.length, combinedOcr || undefined);
         onToast(t.common.savedToLibrary, 'success');
       } else {
-        downloadBlob(outBlob, outName);
+        const result = await saveFileBlob(outBlob, outName);
+        notifyDownloadResult(result, t, onToast);
+        if (!result.ok && result.method === 'error') {
+          return;
+        }
       }
       setShowExportModal(false);
     } catch (err) {
@@ -1276,8 +1280,8 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
       />
 
       {/* Scanner Header Bar */}
-      <div className="flex flex-col gap-3 border-b border-[#E4E4E0] pb-4 dark:border-[#24282E] sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#262B32] bg-[#111315] p-1">
+      <div className="flex flex-col gap-3 border-b border-theme-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-theme-border bg-theme-soft p-1">
           {([
             { id: 'document', label: t.scanner.titleDoc, icon: <ScanText className="h-3.5 w-3.5" /> },
             { id: 'book', label: t.scanner.titleBook, icon: <BookOpen className="h-3.5 w-3.5" /> },
@@ -1287,10 +1291,10 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               key={tab.id}
               type="button"
               onClick={() => onChangeKind(tab.id)}
-              className={`flex items-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-1.5 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
                 kind === tab.id
-                  ? 'border-white/40 bg-[#262B32] text-white'
-                  : 'border-transparent bg-[#16191D] text-[#A4ABB5]'
+                  ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                  : 'border-transparent bg-transparent text-theme-text hover:bg-theme-surface'
               }`}
             >
               {tab.icon}
@@ -1305,7 +1309,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
             onClick={handleUndo}
             disabled={historyPast.length === 0}
             aria-label={t.common.undo}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#262B32] bg-[#16191D] text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white disabled:opacity-40 disabled:hover:border-[#262B32] disabled:hover:bg-[#16191D]"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-theme-border bg-theme-soft text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent disabled:opacity-40 disabled:hover:border-theme-border disabled:hover:bg-theme-soft disabled:hover:text-theme-text"
           >
             <Undo2 className="h-4 w-4" />
           </button>
@@ -1314,7 +1318,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
             onClick={handleRedo}
             disabled={historyFuture.length === 0}
             aria-label={t.common.redo}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#262B32] bg-[#16191D] text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white disabled:opacity-40 disabled:hover:border-[#262B32] disabled:hover:bg-[#16191D]"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-theme-border bg-theme-soft text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent disabled:opacity-40 disabled:hover:border-theme-border disabled:hover:bg-theme-soft disabled:hover:text-theme-text"
           >
             <Redo2 className="h-4 w-4" />
           </button>
@@ -1323,14 +1327,14 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmClearSession(true)}
-                className="whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                className="whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-xs font-medium text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
               >
                 {t.scanner.newSession}
               </button>
               <button
                 type="button"
                 onClick={() => setShowExportModal(true)}
-                className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-accent bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent transition-colors duration-[220ms] ease-out hover:border-theme-accent-hover hover:bg-theme-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent focus-visible:ring-offset-1"
               >
                 <Download className="h-3.5 w-3.5" />
                 {t.common.export}
@@ -1353,10 +1357,10 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               key={m.id}
               type="button"
               onClick={() => setMode(m.id)}
-              className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+              className={`whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
                 mode === m.id
-                  ? 'border-white/50 bg-[#2A3038] text-white'
-                  : 'border-[#262B32] bg-[#16191D] text-[#A4ABB5]'
+                  ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                  : 'border-theme-border bg-theme-soft text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent'
               }`}
             >
               {m.label}
@@ -1368,7 +1372,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => (cameraActive ? stopCamera() : startCamera())}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-navy bg-theme-navy px-3 py-1.5 text-xs font-medium text-theme-on-navy transition-colors duration-[220ms] ease-out hover:border-theme-navy-hover hover:bg-theme-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
           >
             <Camera className="h-3.5 w-3.5" />
             {cameraActive ? t.scanner.stopCamera : t.scanner.startCamera}
@@ -1379,7 +1383,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               setRetakeTargetId(null);
               fileInputRef.current?.click();
             }}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
           >
             <Upload className="h-3.5 w-3.5" />
             {t.scanner.importImages}
@@ -1389,8 +1393,8 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
 
       {/* Live Camera Viewfinder */}
       {cameraActive && (
-        <div className="overflow-hidden rounded-xl border border-[#24282E] bg-[#0B0D10] p-3">
-          <div className="relative overflow-hidden rounded-lg bg-black">
+        <div className="overflow-hidden rounded-2xl border border-theme-border bg-[#0A0A0A] p-3 shadow-sm">
+          <div className="relative overflow-hidden rounded-xl bg-black">
             <video
               ref={videoRef}
               playsInline
@@ -1405,23 +1409,23 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               >
                 <polygon
                   points={liveQuad.map((pt) => `${pt.x * 100},${pt.y * 100}`).join(' ')}
-                  fill="rgba(34, 197, 94, 0.14)"
-                  stroke="#22C55E"
+                  fill="rgba(255, 255, 255, 0.16)"
+                  stroke="#FFFFFF"
                   strokeWidth="0.9"
                 />
               </svg>
             )}
             {mode === 'two-page' && (
-              <div className="pointer-events-none absolute inset-y-4 left-1/2 w-0.5 -translate-x-1/2 border-l-2 border-dashed border-amber-400/90" />
+              <div className="pointer-events-none absolute inset-y-4 left-1/2 w-0.5 -translate-x-1/2 border-l-2 border-dashed border-white/80" />
             )}
-            <div className="pointer-events-none absolute inset-6 rounded-lg border border-white/40" />
+            <div className="pointer-events-none absolute inset-6 rounded-xl border border-white/40" />
             {liveQuad && (
-              <span className="absolute left-4 top-4 rounded bg-emerald-600/90 px-2.5 py-1 text-[11px] font-medium text-white">
+              <span className="absolute left-4 top-4 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#0A0A0A]">
                 {t.scanner.liveEdgesDetected}
               </span>
             )}
             {autoCountdown !== null && (
-              <div className="absolute right-4 top-4 rounded-lg bg-black/75 px-3 py-1.5 font-mono text-sm font-semibold tabular-nums text-white">
+              <div className="absolute right-4 top-4 rounded-xl bg-black/80 px-3 py-1.5 font-mono text-sm font-semibold tabular-nums text-white">
                 {autoCountdown}s
               </div>
             )}
@@ -1431,7 +1435,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => startCamera(facingMode === 'environment' ? 'user' : 'environment')}
-                className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-2 text-xs font-medium text-white transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] focus-visible:border-[#C83226] focus-visible:bg-[#C83226] active:border-[#C83226] active:bg-[#C83226]"
+                className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-white transition-colors duration-[220ms] ease-out hover:border-white hover:bg-white hover:text-[#0A0A0A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 {t.scanner.switchCamera}
@@ -1440,8 +1444,10 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={toggleFlash}
-                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
-                    flashOn ? 'border-amber-300 bg-amber-400 text-[#17191C]' : 'border-[#262B32] bg-[#16191D] text-white'
+                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                    flashOn
+                      ? 'border-white bg-white text-[#0A0A0A]'
+                      : 'border-white/20 bg-white/10 text-white hover:border-white hover:bg-white hover:text-[#0A0A0A]'
                   }`}
                 >
                   <Flashlight className="h-3.5 w-3.5" />
@@ -1451,14 +1457,16 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setAutoCapture((v) => !v)}
-                className={`whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
-                  autoCapture ? 'border-white/50 bg-[#2A3038] text-white' : 'border-[#262B32] bg-[#16191D] text-[#A4ABB5]'
+                className={`whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                  autoCapture
+                    ? 'border-white bg-white text-[#0A0A0A]'
+                    : 'border-white/20 bg-white/10 text-white hover:border-white hover:bg-white hover:text-[#0A0A0A]'
                 }`}
               >
                 {t.scanner.autoCapture}
               </button>
               {zoomCaps && cameraZoom !== null && (
-                <label className="flex items-center gap-2 text-xs text-neutral-300">
+                <label className="flex items-center gap-2 text-xs text-white">
                   <span>{t.scanner.zoomControl}</span>
                   <input
                     type="range"
@@ -1467,7 +1475,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                     step={zoomCaps.step}
                     value={cameraZoom}
                     onChange={(e) => handleZoomChange(Number(e.target.value))}
-                    className="w-24 accent-[#C83226]"
+                    className="w-24 accent-white"
                   />
                 </label>
               )}
@@ -1475,7 +1483,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
             <button
               type="button"
               onClick={captureFromCamera}
-              className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-6 py-2.5 text-sm font-semibold text-white transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] focus-visible:border-[#C83226] focus-visible:bg-[#C83226] active:border-[#C83226] active:bg-[#C83226]"
+              className="flex items-center gap-2 whitespace-nowrap rounded-xl border border-white bg-white px-6 py-2.5 text-sm font-semibold text-[#0A0A0A] transition-colors duration-[220ms] ease-out hover:border-neutral-200 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               <Camera className="h-4 w-4" />
               {t.scanner.capture}
@@ -1485,7 +1493,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
       )}
 
       {cameraError && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+        <div className="rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm text-[var(--color-warning-text)]">
           <p className="font-medium">{t.scanner.cameraPermissionTitle}</p>
           <p className="mt-1 text-xs">{cameraError}</p>
         </div>
@@ -1493,21 +1501,21 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
 
       {/* Main Workspace */}
       {!activePage ? (
-        <div className="rounded-xl border border-[#262B32] bg-[#16191D] px-6 py-12 text-center text-[#F0F1F2]">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#22262C] text-[#F0F1F2]">
+        <div className="rounded-2xl border border-theme-border bg-theme-surface px-6 py-12 text-center text-theme-text shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-theme-border bg-theme-soft text-theme-text">
             {kind === 'book' ? <BookOpen className="h-6 w-6" /> : kind === 'photo' ? <ImagePlus className="h-6 w-6" /> : <ScanText className="h-6 w-6" />}
           </div>
-          <h2 className="mt-4 font-display text-lg font-semibold text-white">
+          <h2 className="mt-4 font-display text-lg font-semibold text-theme-text">
             {modeTitle} — {t.scanner.noPagesYet}
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-[#A4ABB5]">
+          <p className="mx-auto mt-2 max-w-md text-sm text-theme-muted">
             {t.scanner.noPagesHint}
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={() => (cameraActive ? stopCamera() : startCamera())}
-              className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#343A43] bg-[#22262C] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-accent bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent transition-colors duration-[220ms] ease-out hover:border-theme-accent-hover hover:bg-theme-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
             >
               <Camera className="h-3.5 w-3.5" />
               {cameraActive ? t.scanner.stopCamera : t.scanner.startCamera}
@@ -1518,7 +1526,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 setRetakeTargetId(null);
                 fileInputRef.current?.click();
               }}
-              className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#343A43] bg-[#22262C] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-navy bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy transition-colors duration-[220ms] ease-out hover:border-theme-navy-hover hover:bg-theme-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
             >
               <Upload className="h-3.5 w-3.5" />
               {t.scanner.importImages}
@@ -1529,9 +1537,9 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           {/* Preview / Crop Canvas Column */}
           <div className="space-y-4">
-            <div className="relative rounded-xl border border-[#E4E4E0] bg-white p-3 dark:border-[#24282E] dark:bg-[#16191D]">
+            <div className="relative rounded-2xl border border-theme-border bg-theme-surface p-3 shadow-sm">
               {busyMessage && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-xl bg-black/55 text-white backdrop-blur-[1px]">
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-2xl bg-theme-overlay text-white backdrop-blur-[2px]">
                   <Loader2 className="h-6 w-6 animate-spin" />
                   <span className="text-xs font-medium">{busyMessage}</span>
                 </div>
@@ -1540,7 +1548,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="pointer-events-none absolute right-4 top-14 z-20 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm"
+                  className="pointer-events-none absolute right-4 top-14 z-20 flex items-center gap-1.5 rounded-xl bg-black/80 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm"
                 >
                   <Loader2 className="h-3 w-3 animate-spin" />
                   <span>{t.common.processing}</span>
@@ -1553,10 +1561,10 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsEditingCrop((v) => !v)}
-                    className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+                    className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
                       isEditingCrop
-                        ? 'border-white/50 bg-[#2A3038] text-white'
-                        : 'border-[#262B32] bg-[#16191D] text-[#F0F1F2]'
+                        ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                        : 'border-theme-border bg-theme-soft text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent'
                     }`}
                   >
                     <Crop className="h-3.5 w-3.5" />
@@ -1567,7 +1575,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={handleAutoDetectOnActive}
-                        className="whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                        className="whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
                       >
                         {t.scanner.autoDetectEdges}
                       </button>
@@ -1575,7 +1583,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={handleSplitSpread}
-                          className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-semibold text-[#FF8A80] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                          className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-semibold text-theme-accent-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
                         >
                           <SplitSquareHorizontal className="h-3.5 w-3.5" />
                           {t.scanner.splitSpread}
@@ -1589,7 +1597,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                           }
                           setIsEditingCrop(false);
                         }}
-                        className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                        className="flex items-center gap-1 whitespace-nowrap rounded-xl border border-theme-accent bg-theme-accent px-3 py-1.5 text-xs font-medium text-theme-on-accent transition-colors duration-[220ms] ease-out hover:border-theme-accent-hover hover:bg-theme-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
                       >
                         <Check className="h-3.5 w-3.5" />
                         {t.common.apply}
@@ -1600,10 +1608,10 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => setCompareMode((v) => !v)}
-                      className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+                      className={`whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
                         compareMode
-                          ? 'border-white/50 bg-[#2A3038] text-white'
-                          : 'border-[#262B32] bg-[#16191D] text-[#F0F1F2]'
+                          ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                          : 'border-theme-border bg-theme-soft text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent'
                       }`}
                     >
                       {t.scanner.beforeAfter}
@@ -1611,7 +1619,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                   )}
                 </div>
 
-                <span className="font-mono text-xs tabular-nums text-[#6B717A] dark:text-[#9CA3AF]">
+                <span className="font-mono text-xs tabular-nums text-theme-muted">
                   {activePage.width}×{activePage.height}px · {pages.length} {pages.length === 1 ? t.common.page.toLowerCase() : t.common.pages}
                 </span>
               </div>
@@ -1627,13 +1635,13 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                     onChangeCorners={setDraftCorners}
                     onChangeSpineX={setDraftSpineX}
                   />
-                  <p className="text-xs text-[#6B717A] dark:text-[#9CA3AF]">
+                  <p className="text-xs text-theme-muted">
                     {t.scanner.cropCornersHint}
                     {(mode === 'two-page' || activePage.kind === 'book') && ` · ${t.scanner.spineLineHint}`}
                   </p>
                 </div>
               ) : compareMode && activeOrigUrl && activeProcUrl ? (
-                <div className="relative overflow-hidden rounded-lg bg-[#0D0F12]">
+                <div className="relative overflow-hidden rounded-xl bg-[#0A0A0A]">
                   <img
                     src={activeProcUrl}
                     alt={t.scanner.after}
@@ -1641,7 +1649,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                   />
                   <div
                     style={{ clipPath: `inset(0 ${100 - comparePos}% 0 0)` }}
-                    className="absolute inset-0 flex items-center justify-center bg-[#0D0F12]"
+                    className="absolute inset-0 flex items-center justify-center bg-[#0A0A0A]"
                   >
                     <img
                       src={activeOrigUrl}
@@ -1651,12 +1659,12 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                   </div>
                   <div
                     style={{ left: `${comparePos}%` }}
-                    className="pointer-events-none absolute inset-y-0 w-0.5 bg-[#C83226]"
+                    className="pointer-events-none absolute inset-y-0 w-0.5 bg-white"
                   />
-                  <span className="absolute left-3 top-3 rounded bg-black/70 px-2 py-1 text-[11px] font-medium text-white">
+                  <span className="absolute left-3 top-3 rounded-lg bg-black/80 px-2 py-1 text-[11px] font-medium text-white">
                     {t.scanner.before}
                   </span>
-                  <span className="absolute right-3 top-3 rounded bg-black/70 px-2 py-1 text-[11px] font-medium text-white">
+                  <span className="absolute right-3 top-3 rounded-lg bg-black/80 px-2 py-1 text-[11px] font-medium text-white">
                     {t.scanner.after}
                   </span>
                   <input
@@ -1666,11 +1674,11 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                     max={100}
                     value={comparePos}
                     onChange={(e) => setComparePos(Number(e.target.value))}
-                    className="absolute inset-x-4 bottom-3 z-10 accent-[#C83226]"
+                    className="absolute inset-x-4 bottom-3 z-10 accent-theme-accent"
                   />
                 </div>
               ) : (
-                <div className="flex min-h-[320px] items-center justify-center overflow-hidden rounded-lg bg-[#F0F0EB] dark:bg-[#0E1013]">
+                <div className="flex min-h-[320px] items-center justify-center overflow-hidden rounded-xl border border-theme-border bg-theme-soft">
                   {activeProcUrl ? (
                     <img
                       src={activeProcUrl}
@@ -1678,17 +1686,17 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                       className="block max-h-[540px] w-full object-contain"
                     />
                   ) : (
-                    <Loader2 className="h-5 w-5 animate-spin text-[#6B717A]" />
+                    <Loader2 className="h-5 w-5 animate-spin text-theme-muted" />
                   )}
                 </div>
               )}
 
               {/* Quick Page Actions */}
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#EFEFEA] pt-3 dark:border-[#24282E]">
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-theme-border pt-3">
                 <button
                   type="button"
                   onClick={() => void handleRotateActive()}
-                  className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                  className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
                 >
                   <RotateCw className="h-3.5 w-3.5" />
                   {t.common.rotate}
@@ -1699,7 +1707,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                     setRetakeTargetId(activePage.id);
                     fileInputRef.current?.click();
                   }}
-                  className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                  className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   {t.common.retake}
@@ -1707,7 +1715,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => handleDuplicatePage(activePage)}
-                  className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                  className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   {t.common.duplicate}
@@ -1716,7 +1724,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                   type="button"
                   onClick={handleRunOcr}
                   disabled={ocrProgress !== null}
-                  className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white disabled:opacity-50"
+                  className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent disabled:opacity-50"
                 >
                   <FileText className="h-3.5 w-3.5" />
                   {ocrProgress !== null && !ocrBatchLabel
@@ -1728,7 +1736,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                     type="button"
                     onClick={handleRunOcrAll}
                     disabled={ocrProgress !== null}
-                    className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white disabled:opacity-50"
+                    className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent disabled:opacity-50"
                   >
                     <ScanText className="h-3.5 w-3.5" />
                     {ocrProgress !== null && ocrBatchLabel
@@ -1739,21 +1747,21 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmDeletePage(activePage)}
-                  className="ml-auto flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#FF8A80] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                  className="ml-auto flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-accent-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   {t.common.delete}
                 </button>
               </div>
-              <p className="mt-2 hidden text-[11px] text-[#6B717A] dark:text-[#8E96A0] lg:block">
+              <p className="mt-2 hidden text-[11px] text-theme-muted lg:block">
                 {t.scanner.keyboardHint}
               </p>
             </div>
 
             {/* Session Page Strip (Drag-and-Drop Reorder, Select, Add) */}
-            <div className="rounded-xl border border-[#E4E4E0] bg-white p-3 dark:border-[#24282E] dark:bg-[#16191D]">
+            <div className="rounded-2xl border border-theme-border bg-theme-surface p-3 shadow-sm">
               {pages.length > 1 && (
-                <p className="mb-2 flex items-center gap-1.5 text-[11px] text-[#6B717A] dark:text-[#9CA3AF]">
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] text-theme-muted">
                   <GripVertical className="h-3.5 w-3.5" />
                   {t.scanner.dragToReorder}
                 </p>
@@ -1790,16 +1798,16 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                         setDraggedPageId(null);
                         setDragOverPageId(null);
                       }}
-                      className={`group flex w-24 shrink-0 flex-col rounded-lg border p-1.5 transition-all duration-200 ${
+                      className={`group flex w-24 shrink-0 flex-col rounded-xl border p-1.5 transition-all duration-200 ${
                         pages.length > 1 ? 'cursor-grab active:cursor-grabbing' : ''
                       } ${
                         draggedPageId === p.id ? 'opacity-50 scale-95' : ''
                       } ${
                         isDragOver
-                          ? 'ring-2 ring-[#C83226] border-[#C83226]'
+                          ? 'ring-2 ring-theme-accent border-theme-accent'
                           : selected
-                            ? 'border-[#C83226] bg-[#FFF5F4] dark:bg-[#261717]'
-                            : 'border-[#E4E4E0] bg-[#FAF9F7] dark:border-[#2A2F37] dark:bg-[#1D2126]'
+                            ? 'border-theme-accent bg-theme-accent-soft ring-1 ring-theme-accent'
+                            : 'border-theme-border bg-theme-soft'
                       }`}
                     >
                       <button
@@ -1808,7 +1816,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                           setActivePageId(p.id);
                           setIsEditingCrop(false);
                         }}
-                        className="relative aspect-[3/4] w-full overflow-hidden rounded bg-[#E8E8E3] dark:bg-[#111315]"
+                        className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-theme-muted-surface"
                       >
                         {thumbUrls[p.id] && (
                           <img
@@ -1825,11 +1833,11 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                           onClick={() => handleMovePage(p.id, -1)}
                           disabled={idx === 0}
                           aria-label={t.scanner.moveLeft}
-                          className="rounded p-0.5 text-[#575C63] hover:bg-[#E4E4E0] disabled:opacity-30 dark:text-[#A4ABB5] dark:hover:bg-[#2E343C]"
+                          className="rounded-md p-0.5 text-theme-muted hover:bg-theme-surface hover:text-theme-text disabled:opacity-30"
                         >
                           <ChevronLeft className="h-3 w-3" />
                         </button>
-                        <span className="font-mono text-[10px] tabular-nums text-[#575C63] dark:text-[#A4ABB5]">
+                        <span className="font-mono text-[10px] tabular-nums text-theme-muted">
                           {idx + 1}
                         </span>
                         <button
@@ -1837,7 +1845,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                           onClick={() => handleMovePage(p.id, 1)}
                           disabled={idx === pages.length - 1}
                           aria-label={t.scanner.moveRight}
-                          className="rounded p-0.5 text-[#575C63] hover:bg-[#E4E4E0] disabled:opacity-30 dark:text-[#A4ABB5] dark:hover:bg-[#2E343C]"
+                          className="rounded-md p-0.5 text-theme-muted hover:bg-theme-surface hover:text-theme-text disabled:opacity-30"
                         >
                           <ChevronRight className="h-3 w-3" />
                         </button>
@@ -1852,7 +1860,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                     fileInputRef.current?.click();
                   }}
                   aria-label={t.common.addFiles}
-                  className="flex h-[126px] w-24 shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg border border-[#262B32] bg-[#16191D] text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                  className="flex h-[126px] w-24 shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-theme-navy bg-theme-navy text-xs font-medium text-theme-on-navy transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
                 >
                   <Plus className="h-5 w-5" />
                   <span>{t.common.addFiles}</span>
@@ -1862,9 +1870,9 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
 
             {/* OCR Text Panel if extracted */}
             {activePage.ocrText && (
-              <div className="rounded-xl border border-[#E4E4E0] bg-white p-4 dark:border-[#24282E] dark:bg-[#16191D]">
+              <div className="rounded-2xl border border-theme-border bg-theme-surface p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-sm font-semibold text-[#17191C] dark:text-[#F0F1F2]">
+                  <h3 className="font-display text-sm font-semibold text-theme-text">
                     {t.scanner.ocrResult}
                   </h3>
                   <button
@@ -1873,7 +1881,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                       navigator.clipboard?.writeText(activePage.ocrText || '');
                       onToast(t.common.copied, 'success');
                     }}
-                    className="whitespace-nowrap text-xs font-medium text-[#C83226] hover:underline dark:text-[#FF8A80]"
+                    className="whitespace-nowrap text-xs font-medium text-theme-accent-text hover:underline"
                   >
                     {t.common.copy}
                   </button>
@@ -1882,7 +1890,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                   readOnly
                   value={activePage.ocrText}
                   rows={5}
-                  className="mt-2 w-full rounded-lg border border-[#E4E4E0] bg-[#FAF9F7] p-3 font-mono text-xs text-[#2A2E33] dark:border-[#2E343C] dark:bg-[#111315] dark:text-[#E2E5E9]"
+                  className="mt-2 w-full rounded-xl border border-theme-border bg-theme-soft p-3 font-mono text-xs text-theme-text focus:border-theme-accent focus:outline-none"
                 />
               </div>
             )}
@@ -1891,16 +1899,16 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
           {/* Right Controls Rail: Filters & Adjustments */}
           <aside className="space-y-4">
             {/* Scan Filters */}
-            <div className="rounded-xl border border-[#E4E4E0] bg-white p-4 dark:border-[#24282E] dark:bg-[#16191D]">
+            <div className="rounded-2xl border border-theme-border bg-theme-surface p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-[#17191C] dark:text-[#F0F1F2]">
-                  <Sparkles className="h-4 w-4 text-[#C83226]" />
+                <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-theme-text">
+                  <Sparkles className="h-4 w-4 text-theme-accent-text" />
                   Filters
                 </h3>
                 <button
                   type="button"
                   onClick={() => handleApplyFilterToAll(activePage.filter)}
-                  className="whitespace-nowrap text-xs font-medium text-[#C83226] hover:underline dark:text-[#FF8A80]"
+                  className="whitespace-nowrap text-xs font-medium text-theme-accent-text hover:underline"
                 >
                   {t.scanner.applyToAll}
                 </button>
@@ -1911,10 +1919,10 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                     key={f}
                     type="button"
                     onClick={() => reprocessPage(activePage, { filter: f })}
-                    className={`whitespace-nowrap rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+                    className={`whitespace-nowrap rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
                       activePage.filter === f
-                        ? 'border-white/50 bg-[#2A3038] text-white'
-                        : 'border-[#262B32] bg-[#16191D] text-[#A4ABB5]'
+                        ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                        : 'border-theme-border bg-theme-soft text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent'
                     }`}
                   >
                     {t.scanner.filters[f]}
@@ -1924,10 +1932,10 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
             </div>
 
             {/* Enhancement & Restoration Controls */}
-            <div className="space-y-3.5 rounded-xl border border-[#E4E4E0] bg-white p-4 dark:border-[#24282E] dark:bg-[#16191D]">
+            <div className="space-y-3.5 rounded-2xl border border-theme-border bg-theme-surface p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-[#17191C] dark:text-[#F0F1F2]">
-                  <SlidersHorizontal className="h-4 w-4 text-[#C83226]" />
+                <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-theme-text">
+                  <SlidersHorizontal className="h-4 w-4 text-theme-accent-text" />
                   Enhance
                 </h3>
                 <div className="flex items-center gap-2.5">
@@ -1935,7 +1943,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={handleReprocessAllAdjustments}
-                      className="whitespace-nowrap text-xs font-medium text-[#C83226] hover:underline dark:text-[#FF8A80]"
+                      className="whitespace-nowrap text-xs font-medium text-theme-accent-text hover:underline"
                     >
                       {t.scanner.reprocessAll}
                     </button>
@@ -1943,14 +1951,14 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => reprocessPage(activePage, { adjustments: DEFAULT_ADJUSTMENTS })}
-                    className="whitespace-nowrap text-xs text-[#6B717A] hover:text-[#17191C] dark:text-[#9CA3AF] dark:hover:text-[#F0F1F2]"
+                    className="whitespace-nowrap text-xs text-theme-muted hover:text-theme-text"
                   >
                     {t.common.reset}
                   </button>
                 </div>
               </div>
 
-              <label className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E0] px-3 py-2 text-xs font-medium text-[#2A2E33] dark:border-[#2E343C] dark:text-[#E2E5E9]">
+              <label className="flex items-center justify-between gap-2 rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-xs font-medium text-theme-text">
                 <span>{t.scanner.adjustments.autoRestore}</span>
                 <input
                   type="checkbox"
@@ -1960,7 +1968,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                       adjustments: { ...activePage.adjustments, autoRestore: e.target.checked },
                     })
                   }
-                  className="h-4 w-4 accent-[#C83226]"
+                  className="h-4 w-4 accent-theme-accent"
                 />
               </label>
 
@@ -1974,9 +1982,9 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 { key: 'dewarpStrength', label: t.scanner.adjustments.dewarp, min: 0, max: 100 },
               ] as const).map((slider) => (
                 <div key={slider.key} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs text-[#4B5057] dark:text-[#B5BBC4]">
+                  <div className="flex items-center justify-between text-xs text-theme-muted">
                     <span>{slider.label}</span>
-                    <span className="font-mono tabular-nums">{activePage.adjustments[slider.key]}</span>
+                    <span className="font-mono tabular-nums text-theme-text">{activePage.adjustments[slider.key]}</span>
                   </div>
                   <input
                     type="range"
@@ -2018,7 +2026,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                         });
                       }
                     }}
-                    className="w-full accent-[#C83226]"
+                    className="w-full accent-theme-accent"
                   />
                 </div>
               ))}
@@ -2030,21 +2038,21 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
       {/* Export Dialog */}
       {showExportModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-theme-overlay p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="export-scan-title"
         >
-          <div className="w-full max-w-md rounded-xl border border-[#E4E4E0] bg-white p-6 shadow-xl dark:border-[#2C3138] dark:bg-[#181B1F]">
+          <div className="w-full max-w-md rounded-2xl border border-theme-border bg-theme-surface p-6 shadow-xl">
             <div className="flex items-center justify-between">
-              <h2 id="export-scan-title" className="font-display text-lg font-semibold text-[#17191C] dark:text-[#F0F1F2]">
+              <h2 id="export-scan-title" className="font-display text-lg font-semibold text-theme-text">
                 {t.scanner.exportTitle}
               </h2>
               <button
                 type="button"
                 aria-label={t.common.close}
                 onClick={() => setShowExportModal(false)}
-                className="rounded-lg p-1.5 text-[#6B717A] hover:bg-[#F2F2EE] dark:hover:bg-[#24282E]"
+                className="rounded-xl p-1.5 text-theme-muted transition-colors hover:bg-theme-soft hover:text-theme-text"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2052,7 +2060,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
 
             <div className="mt-4 space-y-4">
               <div>
-                <label htmlFor="export-filename" className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                <label htmlFor="export-filename" className="block text-xs font-medium text-theme-muted">
                   {t.scanner.fileName}
                 </label>
                 <input
@@ -2060,20 +2068,20 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                   type="text"
                   value={exportOptions.fileName}
                   onChange={(e) => setExportOptions((o) => ({ ...o, fileName: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm text-[#17191C] dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                  className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text focus:border-theme-accent focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="export-format" className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                  <label htmlFor="export-format" className="block text-xs font-medium text-theme-muted">
                     {t.scanner.format}
                   </label>
                   <select
                     id="export-format"
                     value={exportOptions.format}
                     onChange={(e) => setExportOptions((o) => ({ ...o, format: e.target.value as ExportFormat }))}
-                    className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-2.5 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                    className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-2.5 py-2 text-sm text-theme-text focus:border-theme-accent focus:outline-none"
                   >
                     <option value="pdf">PDF</option>
                     <option value="jpg">JPG</option>
@@ -2084,14 +2092,14 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
 
                 {exportOptions.format === 'pdf' && (
                   <div>
-                    <label htmlFor="export-pagesize" className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                    <label htmlFor="export-pagesize" className="block text-xs font-medium text-theme-muted">
                       {t.scanner.pageSize}
                     </label>
                     <select
                       id="export-pagesize"
                       value={exportOptions.pageSize}
                       onChange={(e) => setExportOptions((o) => ({ ...o, pageSize: e.target.value as PdfPageSize }))}
-                      className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-2.5 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                      className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-2.5 py-2 text-sm text-theme-text focus:border-theme-accent focus:outline-none"
                     >
                       <option value="a4">A4</option>
                       <option value="letter">Letter</option>
@@ -2106,14 +2114,14 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 <>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="export-orientation" className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                      <label htmlFor="export-orientation" className="block text-xs font-medium text-theme-muted">
                         {t.scanner.orientation}
                       </label>
                       <select
                         id="export-orientation"
                         value={exportOptions.orientation}
                         onChange={(e) => setExportOptions((o) => ({ ...o, orientation: e.target.value as PdfOrientation }))}
-                        className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-2.5 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                        className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-2.5 py-2 text-sm text-theme-text focus:border-theme-accent focus:outline-none"
                       >
                         <option value="auto">Auto</option>
                         <option value="portrait">Portrait</option>
@@ -2121,14 +2129,14 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label htmlFor="export-resolution" className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                      <label htmlFor="export-resolution" className="block text-xs font-medium text-theme-muted">
                         {t.scanner.resolution}
                       </label>
                       <select
                         id="export-resolution"
                         value={exportOptions.resolution}
                         onChange={(e) => setExportOptions((o) => ({ ...o, resolution: e.target.value as ExportResolution }))}
-                        className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-2.5 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                        className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-2.5 py-2 text-sm text-theme-text focus:border-theme-accent focus:outline-none"
                       >
                         <option value="low">{t.scanner.resLow}</option>
                         <option value="medium">{t.scanner.resMedium}</option>
@@ -2138,7 +2146,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                   </div>
 
                   <div>
-                    <span className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                    <span className="block text-xs font-medium text-theme-muted">
                       {t.scanner.compression}
                     </span>
                     <div className="mt-1.5 grid grid-cols-3 gap-1.5">
@@ -2159,10 +2167,10 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                               resolution: vals.resolution,
                             }));
                           }}
-                          className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+                          className={`rounded-xl border px-2 py-1.5 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
                             exportOptions.compression === preset.id
-                              ? 'border-white/50 bg-[#2A3038] text-white'
-                              : 'border-[#262B32] bg-[#16191D] text-[#A4ABB5]'
+                              ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                              : 'border-theme-border bg-theme-soft text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent'
                           }`}
                         >
                           {preset.label}
@@ -2174,9 +2182,9 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               )}
 
               <div>
-                <div className="flex justify-between text-xs text-[#4B5057] dark:text-[#B5BBC4]">
+                <div className="flex justify-between text-xs text-theme-muted">
                   <span>{t.scanner.quality}</span>
-                  <span className="font-mono tabular-nums">{exportOptions.quality}%</span>
+                  <span className="font-mono tabular-nums text-theme-text">{exportOptions.quality}%</span>
                 </div>
                 <input
                   type="range"
@@ -2184,26 +2192,26 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                   max={100}
                   value={exportOptions.quality}
                   onChange={(e) => setExportOptions((o) => ({ ...o, quality: Number(e.target.value) }))}
-                  className="mt-1 w-full accent-[#C83226]"
+                  className="mt-1 w-full accent-theme-accent"
                 />
               </div>
 
               {exportOptions.format === 'pdf' && (
-                <div className="flex items-center justify-between rounded-lg border border-[#E4E4E0] bg-[#F7F7F5] px-3 py-2 text-xs dark:border-[#2E343C] dark:bg-[#111315]">
-                  <span className="text-[#575C63] dark:text-[#A4ABB5]">{t.scanner.estimatedSize}</span>
-                  <span className="font-mono font-semibold tabular-nums text-[#17191C] dark:text-[#F0F1F2]">
+                <div className="flex items-center justify-between rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-xs">
+                  <span className="text-theme-muted">{t.scanner.estimatedSize}</span>
+                  <span className="font-mono font-semibold tabular-nums text-theme-text">
                     ~{formatBytes(estimatePdfExportBytes(pages.length, exportOptions.quality, exportOptions.resolution))}
                   </span>
                 </div>
               )}
 
               {exportOptions.format === 'pdf' && (
-                <label className="flex items-center gap-2 text-xs text-[#4B5057] dark:text-[#B5BBC4]">
+                <label className="flex items-center gap-2 text-xs text-theme-text">
                   <input
                     type="checkbox"
                     checked={exportOptions.searchableOcr}
                     onChange={(e) => setExportOptions((o) => ({ ...o, searchableOcr: e.target.checked }))}
-                    className="h-4 w-4 accent-[#C83226]"
+                    className="h-4 w-4 accent-theme-accent"
                   />
                   <span>{t.scanner.searchableOcr}</span>
                 </label>
@@ -2214,14 +2222,14 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => handleExport('library')}
-                className="whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                className="whitespace-nowrap rounded-xl border border-theme-navy bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy transition-colors duration-[220ms] ease-out hover:border-theme-navy-hover hover:bg-theme-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
               >
                 {t.scanner.saveToLibrary}
               </button>
               <button
                 type="button"
                 onClick={() => handleExport('download')}
-                className="whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                className="whitespace-nowrap rounded-xl border border-theme-accent bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent transition-colors duration-[220ms] ease-out hover:border-theme-accent-hover hover:bg-theme-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
               >
                 {t.scanner.downloadNow}
               </button>

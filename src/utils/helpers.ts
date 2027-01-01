@@ -173,15 +173,10 @@ export async function computeBlobHash(blob: Blob): Promise<string> {
   return `${bytes.length}-${(h >>> 0).toString(16)}`;
 }
 
-export function downloadBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+export async function downloadBlob(blob: Blob, fileName: string): Promise<boolean> {
+  const { saveFileBlob } = await import('./download');
+  const res = await saveFileBlob(blob, fileName);
+  return res.ok;
 }
 
 export function generateId(prefix = 'id'): string {

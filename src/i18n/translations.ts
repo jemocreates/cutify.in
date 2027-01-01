@@ -61,6 +61,10 @@ export interface TranslationStrings {
     offlineMode: string;
     noResults: string;
     savedToLibrary: string;
+    downloaded: string;
+    savedToLocation: string;
+    sharedFile: string;
+    downloadFailed: string;
     uploadFile: string;
     addFiles: string;
     pages: string;
@@ -333,6 +337,142 @@ export interface TranslationStrings {
     iosInstallGuide: string;
     aboutTitle: string;
     aboutDesc: string;
+    connectTitle: string;
+    connectSubtitle: string;
+    connectInstagram: string;
+    connectEmail: string;
+    connectGitHub: string;
+  };
+  compressStudio: {
+    title: string;
+    subtitle: string;
+    dropHint: string;
+    supportedFormats: string;
+    targetSizeTitle: string;
+    targetSizeHint: string;
+    customTarget: string;
+    noTarget: string;
+    qualityTitle: string;
+    presetLow: string;
+    presetMedium: string;
+    presetHigh: string;
+    compressBtn: string;
+    compressing: string;
+    originalLabel: string;
+    compressedLabel: string;
+    reductionLabel: string;
+    savedLabel: string;
+    targetHit: string;
+    targetMissed: string;
+    alreadyUnderTarget: string;
+    alreadyOptimal: string;
+    textRasterizedNote: string;
+    pngQuantizedNote: string;
+    resizedNote: string;
+    methodLosslessPdf: string;
+    methodAdaptivePdf: string;
+    methodLosslessPng: string;
+    methodQuantizedPng: string;
+    methodLossyImage: string;
+    methodOriginalKept: string;
+    previewTitle: string;
+    invalidFile: string;
+    webpUnsupported: string;
+    saveToLibrary: string;
+    changeFile: string;
+    dimensionsLabel: string;
+  };
+  convertStudio: {
+    title: string;
+    subtitle: string;
+    stepSelect: string;
+    stepUpload: string;
+    stepOptions: string;
+    stepResult: string;
+    groupPdf: string;
+    groupImage: string;
+    dropHint: string;
+    addMoreImages: string;
+    convertBtn: string;
+    converting: string;
+    qualityLabel: string;
+    backgroundLabel: string;
+    renderScaleLabel: string;
+    pptxModeLabel: string;
+    pptxEditable: string;
+    pptxImage: string;
+    pdfPageSizeLabel: string;
+    pageSizeFit: string;
+    pageSizeA4: string;
+    pageSizeLetter: string;
+    resizeLabel: string;
+    resizeOriginal: string;
+    modeEditable: string;
+    modeMixed: string;
+    modeImagePages: string;
+    warnScannedEmbedded: string;
+    warnNoTableText: string;
+    warnComplexLayout: string;
+    downloadAllZip: string;
+    downloadFile: string;
+    previewTitle: string;
+    wrongPdf: string;
+    wrongJpg: string;
+    wrongPng: string;
+    wrongWebp: string;
+    wrongImage: string;
+    webpUnsupported: string;
+    saveToLibrary: string;
+    clearFiles: string;
+    items: Record<
+      | 'pdf-to-docx'
+      | 'pdf-to-xlsx'
+      | 'pdf-to-pptx'
+      | 'pdf-to-jpg'
+      | 'pdf-to-png'
+      | 'jpg-to-png'
+      | 'png-to-jpg'
+      | 'jpg-to-webp'
+      | 'png-to-webp'
+      | 'webp-to-jpg'
+      | 'webp-to-png'
+      | 'image-to-pdf',
+      { name: string; desc: string }
+    >;
+  };
+  toolsHub: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    clearSearch: string;
+    allCategory: string;
+    favoritesTitle: string;
+    favoritesEmpty: string;
+    recentTitle: string;
+    recentEmpty: string;
+    addFavorite: string;
+    removeFavorite: string;
+    backToHub: string;
+    resultsCount: string;
+    offlineCatalogNote: string;
+    onlineCatalogNote: string;
+    onlineOnlyTag: string;
+    offlineBlockedTitle: string;
+    offlineBlockedDesc: string;
+    backToOfflineTools: string;
+    categories: {
+      compress: string;
+      convert: string;
+      pdf: string;
+      image: string;
+      'scan-create': string;
+      'view-manage': string;
+    };
+    items: {
+      'pdf-compress': { name: string; desc: string };
+      'image-compress': { name: string; desc: string };
+      settings: { desc: string };
+    };
   };
 }
 
@@ -342,7 +482,7 @@ const en: TranslationStrings = {
   nav: {
     home: 'Home',
     scanner: 'Scanner',
-    tools: 'PDF Tools',
+    tools: 'All Tools',
     viewer: 'PDF Viewer',
     documents: 'Documents',
     settings: 'Settings',
@@ -383,6 +523,10 @@ const en: TranslationStrings = {
     offlineMode: 'Offline mode — all processing stays on your device.',
     noResults: 'No matching items found.',
     savedToLibrary: 'Saved to Documents library.',
+    downloaded: 'Downloaded',
+    savedToLocation: 'Saved to',
+    sharedFile: 'Ready to share',
+    downloadFailed: 'Could not save file. Please try again.',
     uploadFile: 'Upload file',
     addFiles: 'Add files',
     pages: 'pages',
@@ -400,7 +544,7 @@ const en: TranslationStrings = {
   },
   home: {
     headline: 'Scan, restore, and edit PDFs privately.',
-    subtitle: 'Everything runs directly on your device with zero uploads, instant session recovery, and 21 built-in PDF tools.',
+    subtitle: 'Everything runs directly on your device with zero uploads, instant session recovery, and 39 built-in PDF tools.',
     shortcuts: {
       scanDoc: 'Scan Document',
       scanDocDesc: 'Auto-crop, perspective correction & shadow cleanup',
@@ -411,7 +555,7 @@ const en: TranslationStrings = {
       openPdf: 'Open PDF',
       openPdfDesc: 'View, search text, zoom, bookmark & print',
       allTools: 'All PDF Tools',
-      allToolsDesc: '21 editing, optimization, security & conversion tools',
+      allToolsDesc: '39 editing, optimization, security & conversion tools',
       recentDocs: 'Recent Documents',
       recentDocsDesc: 'Browse folders, favourites, OCR text & duplicates',
     },
@@ -520,14 +664,14 @@ const en: TranslationStrings = {
   },
   tools: {
     title: 'All PDF Tools',
-    subtitle: '21 offline utilities across editing, optimization, security, and conversion.',
+    subtitle: '24 offline utilities across editing, optimization, security, and conversion.',
     searchPlaceholder: 'Search PDF tools...',
     categories: {
-      all: 'All (21)',
-      editing: 'Editing (9)',
+      all: 'All (24)',
+      editing: 'Editing (10)',
       optimization: 'Optimization (4)',
       security: 'Security (3)',
-      conversion: 'Conversion (5)',
+      conversion: 'Conversion (7)',
     },
     selectPdfFirst: 'Upload a PDF or choose one from your Documents library.',
     useLibraryDoc: 'Choose from Library',
@@ -544,18 +688,21 @@ const en: TranslationStrings = {
       watermark: { name: 'Watermark', desc: 'Add translucent diagonal text across every page.' },
       'page-numbers': { name: 'Page Numbers', desc: 'Insert formatted page numbering in header or footer.' },
       bookmarks: { name: 'Bookmarks', desc: 'Create, organize, and export PDF table-of-contents bookmarks.' },
-      compress: { name: 'Compress PDF', desc: 'Reduce file size via optimized image resampling.' },
+      compress: { name: 'Compress', desc: 'Shrink PDF, JPG, PNG, and WebP files with target-size control.' },
       grayscale: { name: 'Grayscale', desc: 'Convert every page to crisp monochrome grayscale.' },
       repair: { name: 'Repair PDF', desc: 'Rebuild document cross-reference tables and streams.' },
       compare: { name: 'Compare PDF', desc: 'Side-by-side visual and text diff of two PDF documents.' },
       protect: { name: 'Protect PDF', desc: 'Encrypt your PDF inside a local AES-256 password vault.' },
       unlock: { name: 'Unlock PDF', desc: 'Decrypt an AES-256 vault or open a password PDF.' },
       metadata: { name: 'Metadata Editor', desc: 'Inspect and update title, author, subject, and keywords.' },
+      convert: { name: 'Convert', desc: 'Convert PDFs to Word, Excel, PowerPoint, JPG, PNG, and between image formats.' },
       'pdf-to-image': { name: 'PDF to Image', desc: 'Render pages as crisp JPG or PNG images.' },
       'image-to-pdf': { name: 'Image to PDF', desc: 'Bundle one or more images into a clean PDF.' },
       'pdf-to-zip': { name: 'PDF to ZIP', desc: 'Export every rendered PDF page bundled in a ZIP archive.' },
       'extract-images': { name: 'Extract Images', desc: 'Extract embedded raster images or high-res page snapshots.' },
       'pdf-to-text': { name: 'PDF to Text', desc: 'Extract searchable plain text from every page.' },
+      'pdf-redact-crop': { name: 'PDF Redact & Crop', desc: 'Blackout sensitive text regions or trim page margins offline.' },
+      'image-editor': { name: 'Image Resize & Crop', desc: 'Crop, resize, rotate, flip, and blur sensitive areas offline.' },
     },
     params: {
       pageRange: 'Page Range',
@@ -677,6 +824,149 @@ const en: TranslationStrings = {
     iosInstallGuide: 'On iPhone/iPad: tap Share in Safari, then choose Add to Home Screen.',
     aboutTitle: 'About This Build',
     aboutDesc: 'Web/PWA edition of Cutify implementing offline PDF tooling, Book & Photo scanning, automatic edge/spine detection, IndexedDB session recovery, and 10 localized languages. License: GPL-3.0-or-later compatible concepts.',
+    connectTitle: 'Connect with Us',
+    connectSubtitle: 'Questions, feedback or suggestions? Reach out to us.',
+    connectInstagram: 'Instagram',
+    connectEmail: 'Email',
+    connectGitHub: 'GitHub',
+  },
+  compressStudio: {
+    title: 'Compress',
+    subtitle: 'Reduce PDF, JPG, PNG, and WebP file sizes offline with target-size control.',
+    dropHint: 'Tap to choose or drag and drop a PDF or image here',
+    supportedFormats: 'Supports PDF, JPG / JPEG, PNG, and WebP',
+    targetSizeTitle: 'Target File Size (Optional Goal)',
+    targetSizeHint: 'Pick a preset or enter a custom target. A target is a goal — if unreachable without hurting readability, Cutify returns the closest result.',
+    customTarget: 'Custom target',
+    noTarget: 'Quality only',
+    qualityTitle: 'Compression Quality',
+    presetLow: 'Low (Smallest)',
+    presetMedium: 'Medium (Balanced)',
+    presetHigh: 'High (Sharpest)',
+    compressBtn: 'Compress File',
+    compressing: 'Compressing...',
+    originalLabel: 'Original',
+    compressedLabel: 'Compressed',
+    reductionLabel: 'Size reduction',
+    savedLabel: 'Saved',
+    targetHit: 'Target file size reached.',
+    targetMissed: 'Could not reach the exact target without unacceptable quality loss. Here is the closest readable result.',
+    alreadyUnderTarget: 'This file is already smaller than your selected target size.',
+    alreadyOptimal: 'This file is already well optimized — kept the original to avoid enlarging or degrading it.',
+    textRasterizedNote: 'Pages were rasterized to meet size savings while preserving exact page dimensions and orientation.',
+    pngQuantizedNote: 'PNG used adaptive color-palette quantization to approach your target size while staying a .png file.',
+    resizedNote: 'Image resolution was scaled proportionally to approach the requested target size.',
+    methodLosslessPdf: 'Lossless PDF structure optimization (text preserved)',
+    methodAdaptivePdf: 'Adaptive PDF page optimization',
+    methodLosslessPng: 'Lossless PNG optimization',
+    methodQuantizedPng: 'Palette-quantized PNG optimization',
+    methodLossyImage: 'Quality-tuned image encoding',
+    methodOriginalKept: 'Original file preserved',
+    previewTitle: 'Compressed Preview',
+    invalidFile: 'Unsupported file type. Please choose a PDF, JPG, PNG, or WebP file.',
+    webpUnsupported: 'WebP encoding is not supported by this browser/WebView.',
+    saveToLibrary: 'Save to Library',
+    changeFile: 'Change File',
+    dimensionsLabel: 'Dimensions',
+  },
+  convertStudio: {
+    title: 'Convert',
+    subtitle: 'Convert PDFs to Office documents or images, and convert between image formats offline.',
+    stepSelect: '1. Choose Conversion',
+    stepUpload: '2. Upload Source File',
+    stepOptions: '3. Conversion Options',
+    stepResult: '4. Converted Output',
+    groupPdf: 'PDF Conversions',
+    groupImage: 'Image Conversions',
+    dropHint: 'Tap to choose or drag and drop your source file',
+    addMoreImages: 'Add more images',
+    convertBtn: 'Convert File',
+    converting: 'Converting...',
+    qualityLabel: 'Output Quality',
+    backgroundLabel: 'Background Fill (for transparent areas)',
+    renderScaleLabel: 'Render Resolution',
+    pptxModeLabel: 'Slide Reconstruction Mode',
+    pptxEditable: 'Editable text boxes',
+    pptxImage: 'Exact layout (image slides)',
+    pdfPageSizeLabel: 'PDF Page Size',
+    pageSizeFit: 'Fit Image',
+    pageSizeA4: 'A4',
+    pageSizeLetter: 'Letter',
+    resizeLabel: 'Max Dimension (optional)',
+    resizeOriginal: 'Keep original dimensions',
+    modeEditable: 'Editable content reconstructed from PDF text',
+    modeMixed: 'Mixed (editable text + embedded scanned pages)',
+    modeImagePages: 'Scanned/image pages embedded to preserve layout',
+    warnScannedEmbedded: 'One or more pages had no selectable text (scanned PDF), so they were embedded as crisp images to preserve layout.',
+    warnNoTableText: 'No selectable text or table cells were found in this PDF. It appears to be scanned — try OCR or PDF to JPG/PNG instead.',
+    warnComplexLayout: 'Generated completely offline from PDF text coordinates. Complex multi-column designs or embedded graphics may need minor formatting tweaks.',
+    downloadAllZip: 'Download All (ZIP)',
+    downloadFile: 'Download',
+    previewTitle: 'Preview',
+    wrongPdf: 'Please upload a valid PDF (.pdf) file for this conversion.',
+    wrongJpg: 'Please upload a JPG / JPEG image for this conversion.',
+    wrongPng: 'Please upload a PNG (.png) image for this conversion.',
+    wrongWebp: 'Please upload a WebP (.webp) image for this conversion.',
+    wrongImage: 'Please upload JPG, PNG, or WebP image files.',
+    webpUnsupported: 'WebP encoding is not supported by this browser/WebView.',
+    saveToLibrary: 'Save to Library',
+    clearFiles: 'Clear',
+    items: {
+      'pdf-to-docx': { name: 'PDF to Word', desc: 'Editable .docx preserving headings, paragraphs, and page breaks.' },
+      'pdf-to-xlsx': { name: 'PDF to Excel', desc: 'Extract aligned rows and columns into .xlsx spreadsheet cells.' },
+      'pdf-to-pptx': { name: 'PDF to PowerPoint', desc: 'Create .pptx slides with editable text or exact-layout snapshots.' },
+      'pdf-to-jpg': { name: 'PDF to JPG', desc: 'Render every PDF page separately as JPG images.' },
+      'pdf-to-png': { name: 'PDF to PNG', desc: 'Render every PDF page separately as crisp PNG images.' },
+      'jpg-to-png': { name: 'JPG to PNG', desc: 'Convert JPEG images to lossless PNG format.' },
+      'png-to-jpg': { name: 'PNG to JPG', desc: 'Convert PNG images to JPG with custom background fill.' },
+      'jpg-to-webp': { name: 'JPG to WebP', desc: 'Convert JPEG images to modern compact WebP.' },
+      'png-to-webp': { name: 'PNG to WebP', desc: 'Convert PNG images to WebP while preserving transparency.' },
+      'webp-to-jpg': { name: 'WebP to JPG', desc: 'Convert WebP images to widely compatible JPG.' },
+      'webp-to-png': { name: 'WebP to PNG', desc: 'Convert WebP images to lossless PNG.' },
+      'image-to-pdf': { name: 'Image to PDF', desc: 'Combine one or more JPG, PNG, or WebP images into a PDF.' },
+    },
+  },
+  toolsHub: {
+    title: 'All Tools',
+    subtitle: 'Every PDF, image, compression, conversion, scanning, and viewing tool in one place.',
+    searchPlaceholder: 'Search all tools (e.g. Compress, Word, JPG, Merge, Scanner)...',
+    clearSearch: 'Clear search',
+    allCategory: 'All',
+    favoritesTitle: 'Favourite Tools',
+    favoritesEmpty: 'Tap the star icon on any tool to pin it here for quick access.',
+    recentTitle: 'Recently Used',
+    recentEmpty: 'Tools you open will appear here automatically.',
+    addFavorite: 'Add to favourites',
+    removeFavorite: 'Remove from favourites',
+    backToHub: 'All Tools',
+    resultsCount: 'tools',
+    offlineCatalogNote: 'offline tools ready · Online-only tools appear when connected',
+    onlineCatalogNote: 'offline tools ready',
+    onlineOnlyTag: 'Online',
+    offlineBlockedTitle: 'This feature requires an internet connection',
+    offlineBlockedDesc: 'Reconnect to use online-only features, or return to Cutify’s offline tools.',
+    backToOfflineTools: 'Back to Offline Tools',
+    categories: {
+      compress: 'Compress',
+      convert: 'Convert',
+      pdf: 'PDF Tools',
+      image: 'Image Tools',
+      'scan-create': 'Scan & Create',
+      'view-manage': 'View & Manage',
+    },
+    items: {
+      'pdf-compress': {
+        name: 'PDF Compress',
+        desc: 'Reduce PDF file size offline with quality presets or a target KB/MB goal.',
+      },
+      'image-compress': {
+        name: 'Image Compress',
+        desc: 'Optimize JPG, JPEG, PNG, and WebP images with target size and preview.',
+      },
+      settings: {
+        desc: 'Language, light/dark theme, scanner defaults, storage, and contact options.',
+      },
+    },
   },
 };
 
@@ -731,6 +1021,10 @@ const ta: TranslationStrings = {
     offlineMode: 'ஆஃப்லைன் முறை — அனைத்துச் செயல்களும் உங்கள் சாதனத்திலேயே நடக்கின்றன.',
     noResults: 'பொருத்தமான முடிவுகள் இல்லை.',
     savedToLibrary: 'ஆவண நூலகத்தில் சேமிக்கப்பட்டது.',
+    downloaded: 'பதிவிறக்கப்பட்டது',
+    savedToLocation: 'சேமிக்கப்பட்ட இடம்:',
+    sharedFile: 'பகிரத் தயாராக உள்ளது:',
+    downloadFailed: 'கோப்பைச் சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
     uploadFile: 'கோப்பை பதிவேற்று',
     addFiles: 'கோப்புகளைச் சேர்',
     pages: 'பக்கங்கள்',
@@ -748,7 +1042,7 @@ const ta: TranslationStrings = {
   },
   home: {
     headline: 'PDF கோப்புகளை பாதுகாப்பாக ஸ்கேன், மேம்படுத்தல் & திருத்தம் செய்யுங்கள்.',
-    subtitle: 'அனைத்தும் உங்கள் சாதனத்திலேயே ஆஃப்லைனில் இயங்கும் — பதிவேற்றம் இல்லை, உடனடி அமர்வு மீட்பு மற்றும் 21 PDF கருவிகள்.',
+    subtitle: 'அனைத்தும் உங்கள் சாதனத்திலேயே ஆஃப்லைனில் இயங்கும் — பதிவேற்றம் இல்லை, உடனடி அமர்வு மீட்பு மற்றும் 39 PDF கருவிகள்.',
     shortcuts: {
       scanDoc: 'ஆவணம் ஸ்கேன்',
       scanDocDesc: 'தானியங்கி வெட்டு, சாய்வு திருத்தம் & நிழல் நீக்கம்',
@@ -759,7 +1053,7 @@ const ta: TranslationStrings = {
       openPdf: 'PDF திற',
       openPdfDesc: 'படிக்க, உரை தேட, பெரிதாக்க, புக்மார்க் & அச்சிட',
       allTools: 'அனைத்து PDF கருவிகள்',
-      allToolsDesc: '21 திருத்தம், சுருக்கம், பாதுகாப்பு & மாற்றுக் கருவிகள்',
+      allToolsDesc: '39 திருத்தம், சுருக்கம், பாதுகாப்பு & மாற்றுக் கருவிகள்',
       recentDocs: 'சமீபத்திய ஆவணங்கள்',
       recentDocsDesc: 'கோப்புறைகள், பிடித்தவை, OCR உரை & நகல்கள்',
     },
@@ -868,14 +1162,14 @@ const ta: TranslationStrings = {
   },
   tools: {
     title: 'அனைத்து PDF கருவிகள்',
-    subtitle: 'திருத்தம், சுருக்கம், பாதுகாப்பு மற்றும் மாற்றுவதற்கான 21 ஆஃப்லைன் கருவிகள்.',
+    subtitle: 'திருத்தம், சுருக்கம், பாதுகாப்பு மற்றும் மாற்றுவதற்கான 24 ஆஃப்லைன் கருவிகள்.',
     searchPlaceholder: 'PDF கருவிகளைத் தேடு...',
     categories: {
-      all: 'அனைத்தும் (21)',
-      editing: 'திருத்தம் (9)',
+      all: 'அனைத்தும் (24)',
+      editing: 'திருத்தம் (10)',
       optimization: 'மேம்படுத்தல் (4)',
       security: 'பாதுகாப்பு (3)',
-      conversion: 'மாற்றம் (5)',
+      conversion: 'மாற்றம் (7)',
     },
     selectPdfFirst: 'PDF கோப்பைப் பதிவேற்றவும் அல்லது நூலகத்திலிருந்து தேர்ந்தெடுக்கவும்.',
     useLibraryDoc: 'நூலகத்திலிருந்து எடு',
@@ -892,18 +1186,21 @@ const ta: TranslationStrings = {
       watermark: { name: 'வாட்டர்மார்க்', desc: 'ஒவ்வொரு பக்கத்திலும் மெல்லிய சாய்வு உரையைச் சேர்க்கவும்.' },
       'page-numbers': { name: 'பக்க எண்கள்', desc: 'மேல் அல்லது கீழ் பகுதியில் பக்க எண்களைச் சேர்க்கவும்.' },
       bookmarks: { name: 'புக்மார்க்குகள்', desc: 'PDF பொருளடக்க புக்மார்க்குகளை உருவாக்கி ஒழுங்கமைக்கவும்.' },
-      compress: { name: 'PDF சுருக்கு', desc: 'படங்களைச் சீரமைத்து கோப்பு அளவைக் குறைக்கவும்.' },
+      compress: { name: 'சுருக்கு', desc: 'PDF, JPG, PNG, WebP கோப்புகளை இலக்கு அளவிற்கு ஏற்பச் சுருக்கவும்.' },
       grayscale: { name: 'சாம்பல் நிறம்', desc: 'அனைத்துப் பக்கங்களையும் தெளிவான கருப்பு-வெள்ளை சாம்பல் நிறமாக மாற்றவும்.' },
       repair: { name: 'PDF சரிசெய்', desc: 'சேதமடைந்த PDF கட்டமைப்பு மற்றும் அட்டவணைகளைச் சீரமைக்கவும்.' },
       compare: { name: 'PDF ஒப்பிடு', desc: 'இரண்டு PDF கோப்புகளின் காட்சி மற்றும் உரை வேறுபாடுகளைக் காண்க.' },
       protect: { name: 'PDF பாதுகா', desc: 'உள்ளூர் AES-256 கடவுச்சொல் பெட்டகத்தில் PDF ஐப் பாதுகாப்பாகப் பூட்டவும்.' },
       unlock: { name: 'PDF திற', desc: 'AES-256 பெட்டகம் அல்லது கடவுச்சொல் கொண்ட PDF ஐத் திறக்கவும்.' },
       metadata: { name: 'மெட்டாடேட்டா திருத்தி', desc: 'தலைப்பு, ஆசிரியர், பொருள் மற்றும் முக்கியச் சொற்களைத் திருத்தவும்.' },
+      convert: { name: 'மாற்று', desc: 'PDF ஐ Word, Excel, PowerPoint, JPG, PNG மற்றும் பட வடிவங்களுக்கு மாற்றவும்.' },
       'pdf-to-image': { name: 'PDF → படம்', desc: 'பக்கங்களைத் தெளிவான JPG அல்லது PNG படங்களாக மாற்றவும்.' },
       'image-to-pdf': { name: 'படம் → PDF', desc: 'ஒன்று அல்லது அதற்கு மேற்பட்ட படங்களை PDF கோப்பாக இணைக்கவும்.' },
       'pdf-to-zip': { name: 'PDF → ZIP தொகுப்பு', desc: 'அனைத்துப் பக்கங்களையும் ZIP கோப்பாகத் தொகுத்து ஏற்றுமதி செய்யவும்.' },
       'extract-images': { name: 'படங்களைப் பிரித்தெடு', desc: 'PDF இல் உள்ள படங்களை அல்லது உயர் தெளிவு பக்கப் படங்களை எடுக்கவும்.' },
       'pdf-to-text': { name: 'PDF → உரை', desc: 'ஒவ்வொரு பக்கத்திலிருந்தும் தேடக்கூடிய சாதாரண உரையைப் பிரித்தெடுக்கவும்.' },
+      'pdf-redact-crop': { name: 'PDF மறை & வெட்டு', desc: 'ரகசியப் பகுதிகளைக் கருப்பாக்கி மறைக்கவும் அல்லது பக்க ஓரங்களை வெட்டவும்.' },
+      'image-editor': { name: 'படம் அளவு & வெட்டு', desc: 'படங்களை ஆஃப்லைனில் வெட்டவும், அளவிடவும், சுழற்றவும் & மங்கலாக்கவும்.' },
     },
     params: {
       pageRange: 'பக்க வரம்பு',
@@ -1025,6 +1322,149 @@ const ta: TranslationStrings = {
     iosInstallGuide: 'iPhone/iPad இல்: Safari இல் Share பொத்தானை அழுத்தி, Add to Home Screen என்பதைத் தேர்வு செய்யவும்.',
     aboutTitle: 'செயலி தகவல்',
     aboutDesc: 'ஆஃப்லைன் PDF கருவிகள், புத்தகம் & புகைப்பட ஸ்கேனர், தானியங்கி எல்லைக் கண்டறிதல், IndexedDB மீட்பு மற்றும் தமிழ் உள்ளிட்ட 11 மொழி ஆதரவுடன் கூடிய Cutify Web/PWA பதிப்பு.',
+    connectTitle: 'எங்களுடன் இணையுங்கள்',
+    connectSubtitle: 'கேள்விகள், கருத்துகள் அல்லது பரிந்துரைகள் உள்ளதா? எங்களைத் தொடர்பு கொள்ளுங்கள்.',
+    connectInstagram: 'இன்ஸ்டாகிராம்',
+    connectEmail: 'மின்னஞ்சல்',
+    connectGitHub: 'கிட்ஹப்',
+  },
+  compressStudio: {
+    title: 'சுருக்கு',
+    subtitle: 'PDF, JPG, PNG மற்றும் WebP கோப்புகளின் அளவை இலக்கு அளவுக் கட்டுப்பாட்டுடன் ஆஃப்லைனில் குறைக்கவும்.',
+    dropHint: 'PDF அல்லது படத்தைத் தேர்ந்தெடுக்கத் தட்டவும் அல்லது இங்கே இழுத்துப் போடவும்',
+    supportedFormats: 'PDF, JPG / JPEG, PNG மற்றும் WebP ஆகியவற்றை ஆதரிக்கிறது',
+    targetSizeTitle: 'இலக்கு கோப்பு அளவு (விருப்ப இலக்கு)',
+    targetSizeHint: 'முன்-அமைப்பைத் தேர்ந்தெடுக்கவும் அல்லது தனிப்பயன் அளவை உள்ளிடவும். தெளிவைக் கெடுக்காமல் இலக்கை அடைய முடியாதபோது நெருக்கமான சிறந்த முடிவு வழங்கப்படும்.',
+    customTarget: 'தனிப்பயன் இலக்கு',
+    noTarget: 'தரம் மட்டும்',
+    qualityTitle: 'சுருக்கத் தரம்',
+    presetLow: 'குறைவு (மிகச் சிறியது)',
+    presetMedium: 'நடுத்தரம் (சமநிலை)',
+    presetHigh: 'அதிகம் (மிகத் தெளிவு)',
+    compressBtn: 'கோப்பைச் சுருக்கு',
+    compressing: 'சுருக்கப்படுகிறது...',
+    originalLabel: 'மூலம்',
+    compressedLabel: 'சுருக்கப்பட்டது',
+    reductionLabel: 'அளவு குறைப்பு',
+    savedLabel: 'சேமிக்கப்பட்டது',
+    targetHit: 'இலக்கு கோப்பு அளவு எட்டப்பட்டது.',
+    targetMissed: 'ஏற்றுக்கொள்ள முடியாத தர இழப்பின்றி சரியான இலக்கை அடைய முடியவில்லை. நெருக்கமான தெளிவான முடிவு இங்கே உள்ளது.',
+    alreadyUnderTarget: 'இந்தக் கோப்பு ஏற்கனவே உங்கள் இலக்கு அளவை விடச் சிறியதாக உள்ளது.',
+    alreadyOptimal: 'இந்தக் கோப்பு ஏற்கனவே நன்கு சுருக்கப்பட்டுள்ளது — அளவு பெரிதாகாமல் இருக்க மூலக் கோப்பே வைக்கப்பட்டது.',
+    textRasterizedNote: 'பக்க அளவு மற்றும் திசையை மாற்றாமல் கோப்பு அளவைக் குறைக்கப் பக்கங்கள் படங்களாக மேம்படுத்தப்பட்டன.',
+    pngQuantizedNote: 'இலக்கு அளவை நெருங்க PNG கோப்பு வண்ண-தட்டு மேம்படுத்தலைப் (.png) பயன்படுத்தியது.',
+    resizedNote: 'இலக்கு அளவை நெருங்க படத் தெளிவு விகிதாசாரமாகக் குறைக்கப்பட்டது.',
+    methodLosslessPdf: 'இழப்பற்ற PDF கட்டமைப்பு மேம்பாடு (உரை பாதுகாக்கப்பட்டது)',
+    methodAdaptivePdf: 'தகவமைப்பு PDF பக்க மேம்பாடு',
+    methodLosslessPng: 'இழப்பற்ற PNG மேம்பாடு',
+    methodQuantizedPng: 'வண்ண-தட்டு PNG மேம்பாடு',
+    methodLossyImage: 'தர-சீரமைப்பு பட குறியாக்கம்',
+    methodOriginalKept: 'மூலக் கோப்பு பாதுகாக்கப்பட்டது',
+    previewTitle: 'சுருக்கப்பட்ட முன்னோட்டம்',
+    invalidFile: 'ஆதரிக்கப்படாத கோப்பு வகை. PDF, JPG, PNG அல்லது WebP கோப்பைத் தேர்ந்தெடுக்கவும்.',
+    webpUnsupported: 'இந்த உலாவி/WebView இல் WebP குறியாக்கம் ஆதரிக்கப்படவில்லை.',
+    saveToLibrary: 'நூலகத்தில் சேமி',
+    changeFile: 'கோப்பை மாற்று',
+    dimensionsLabel: 'பரிமாணங்கள்',
+  },
+  convertStudio: {
+    title: 'மாற்று',
+    subtitle: 'PDF கோப்புகளை Office ஆவணங்கள் அல்லது படங்களாகவும், பட வடிவங்களை ஒன்றிலிருந்து மற்றொன்றாகவும் ஆஃப்லைனில் மாற்றவும்.',
+    stepSelect: '1. மாற்ற வகையைத் தேர்ந்தெடு',
+    stepUpload: '2. மூலக் கோப்பைப் பதிவேற்று',
+    stepOptions: '3. மாற்ற விருப்பங்கள்',
+    stepResult: '4. மாற்றப்பட்ட கோப்பு',
+    groupPdf: 'PDF மாற்றங்கள்',
+    groupImage: 'பட மாற்றங்கள்',
+    dropHint: 'மூலக் கோப்பைத் தேர்ந்தெடுக்கத் தட்டவும் அல்லது இழுத்துப் போடவும்',
+    addMoreImages: 'மேலும் படங்களைச் சேர்',
+    convertBtn: 'கோப்பை மாற்று',
+    converting: 'மாற்றப்படுகிறது...',
+    qualityLabel: 'வெளியீட்டுத் தரம்',
+    backgroundLabel: 'பின்னணி நிறம் (வெளிப்படையான பகுதிகளுக்கு)',
+    renderScaleLabel: 'படத் தெளிவு',
+    pptxModeLabel: 'ஸ்லைடு உருவாக்க முறை',
+    pptxEditable: 'திருத்தக்கூடிய உரைப் பெட்டிகள்',
+    pptxImage: 'துல்லிய அமைப்பு (பட ஸ்லைடுகள்)',
+    pdfPageSizeLabel: 'PDF பக்க அளவு',
+    pageSizeFit: 'படத்திற்கேற்ப',
+    pageSizeA4: 'A4',
+    pageSizeLetter: 'Letter',
+    resizeLabel: 'அதிகபட்ச பரிமாணம் (விருப்பம்)',
+    resizeOriginal: 'மூல அளவைப் பாதுகா',
+    modeEditable: 'PDF உரையிலிருந்து திருத்தக்கூடிய உள்ளடக்கம் உருவாக்கப்பட்டது',
+    modeMixed: 'கலப்பு (திருத்தக்கூடிய உரை + ஸ்கேன் பக்கப் படங்கள்)',
+    modeImagePages: 'அமைப்பைப் பாதுகாக்க ஸ்கேன்/படப் பக்கங்கள் இணைக்கப்பட்டன',
+    warnScannedEmbedded: 'சில பக்கங்களில் தேர்ந்தெடுக்கக்கூடிய உரை இல்லை (ஸ்கேன் PDF); எனவே அமைப்பைப் பாதுகாக்க அவை தெளிவான படங்களாகச் சேர்க்கப்பட்டன.',
+    warnNoTableText: 'இந்த PDF இல் தேர்ந்தெடுக்கக்கூடிய உரை/அட்டவணை கிடைக்கவில்லை. இது ஸ்கேன் செய்யப்பட்டதாக இருக்கலாம் — OCR அல்லது PDF → JPG/PNG ஐ முயற்சிக்கவும்.',
+    warnComplexLayout: 'PDF உரை ஒருங்கிணைப்புகளிலிருந்து முழுமையாக ஆஃப்லைனில் உருவாக்கப்பட்டது. சிக்கலான பல-நெடுவரிசை வடிவமைப்புகளுக்குச் சிறிய திருத்தங்கள் தேவைப்படலாம்.',
+    downloadAllZip: 'அனைத்தையும் பதிவிறக்கு (ZIP)',
+    downloadFile: 'பதிவிறக்கு',
+    previewTitle: 'முன்னோட்டம்',
+    wrongPdf: 'இந்த மாற்றத்திற்குச் சரியான PDF (.pdf) கோப்பைப் பதிவேற்றவும்.',
+    wrongJpg: 'இந்த மாற்றத்திற்கு JPG / JPEG படத்தைப் பதிவேற்றவும்.',
+    wrongPng: 'இந்த மாற்றத்திற்கு PNG (.png) படத்தைப் பதிவேற்றவும்.',
+    wrongWebp: 'இந்த மாற்றத்திற்கு WebP (.webp) படத்தைப் பதிவேற்றவும்.',
+    wrongImage: 'JPG, PNG அல்லது WebP படங்களைப் பதிவேற்றவும்.',
+    webpUnsupported: 'இந்த உலாவி/WebView இல் WebP குறியாக்கம் ஆதரிக்கப்படவில்லை.',
+    saveToLibrary: 'நூலகத்தில் சேமி',
+    clearFiles: 'அழி',
+    items: {
+      'pdf-to-docx': { name: 'PDF → Word', desc: 'தலைப்புகள், பத்திகள் மற்றும் பக்கப் பிரிவுகளுடன் திருத்தக்கூடிய .docx.' },
+      'pdf-to-xlsx': { name: 'PDF → Excel', desc: 'வரிசைகள் மற்றும் நெடுவரிசைகளை .xlsx விரிதாள் கலங்களாகப் பிரித்தெடு.' },
+      'pdf-to-pptx': { name: 'PDF → PowerPoint', desc: 'திருத்தக்கூடிய உரை அல்லது துல்லியப் பட ஸ்லைடுகளாக .pptx உருவாக்கு.' },
+      'pdf-to-jpg': { name: 'PDF → JPG', desc: 'ஒவ்வொரு PDF பக்கத்தையும் தனித்தனி JPG படங்களாக மாற்று.' },
+      'pdf-to-png': { name: 'PDF → PNG', desc: 'ஒவ்வொரு PDF பக்கத்தையும் தனித்தனி PNG படங்களாக மாற்று.' },
+      'jpg-to-png': { name: 'JPG → PNG', desc: 'JPEG படங்களை இழப்பற்ற PNG வடிவத்திற்கு மாற்று.' },
+      'png-to-jpg': { name: 'PNG → JPG', desc: 'PNG படங்களை விருப்பப் பின்னணி நிறத்துடன் JPG ஆக மாற்று.' },
+      'jpg-to-webp': { name: 'JPG → WebP', desc: 'JPEG படங்களைச் சிறிய அளவுள்ள WebP ஆக மாற்று.' },
+      'png-to-webp': { name: 'PNG → WebP', desc: 'வெளிப்படைத்தன்மையுடன் PNG படங்களை WebP ஆக மாற்று.' },
+      'webp-to-jpg': { name: 'WebP → JPG', desc: 'WebP படங்களை எங்கும் இயங்கும் JPG ஆக மாற்று.' },
+      'webp-to-png': { name: 'WebP → PNG', desc: 'WebP படங்களை இழப்பற்ற PNG ஆக மாற்று.' },
+      'image-to-pdf': { name: 'படம் → PDF', desc: 'ஒன்று அல்லது அதற்கு மேற்பட்ட படங்களை PDF கோப்பாக இணை.' },
+    },
+  },
+  toolsHub: {
+    title: 'அனைத்து கருவிகள்',
+    subtitle: 'PDF, படம், சுருக்கம், மாற்றம், ஸ்கேன் மற்றும் பார்வை கருவிகள் அனைத்தும் ஒரே இடத்தில்.',
+    searchPlaceholder: 'கருவிகளைத் தேடு (எ.கா. சுருக்கம், Word, JPG, இணை)...',
+    clearSearch: 'தேடலை அழி',
+    allCategory: 'அனைத்தும்',
+    favoritesTitle: 'விருப்பக் கருவிகள்',
+    favoritesEmpty: 'விரைவான அணுகலுக்கு எந்தக் கருவியிலும் நட்சத்திரத்தைத் தட்டவும்.',
+    recentTitle: 'சமீபத்தில் பயன்படுத்தியவை',
+    recentEmpty: 'நீங்கள் திறக்கும் கருவிகள் இங்கே தானாகத் தோன்றும்.',
+    addFavorite: 'விருப்பத்தில் சேர்',
+    removeFavorite: 'விருப்பத்திலிருந்து நீக்கு',
+    backToHub: 'அனைத்து கருவிகள்',
+    resultsCount: 'கருவிகள்',
+    offlineCatalogNote: 'ஆஃப்லைன் கருவிகள் தயார் · இணைய இணைப்பில் ஆன்லைன் கருவிகள் தோன்றும்',
+    onlineCatalogNote: 'ஆஃப்லைன் கருவிகள் தயார்',
+    onlineOnlyTag: 'ஆன்லைன்',
+    offlineBlockedTitle: 'இந்தக் கருவிக்கு இணைய இணைப்பு தேவை',
+    offlineBlockedDesc: 'ஆன்லைன் கருவிகளை இயக்க இணையத்துடன் இணையுங்கள் அல்லது ஆஃப்லைன் கருவிகளுக்குத் திரும்புங்கள்.',
+    backToOfflineTools: 'ஆஃப்லைன் கருவிகளுக்குத் திரும்பு',
+    categories: {
+      compress: 'சுருக்கம்',
+      convert: 'மாற்றம்',
+      pdf: 'PDF கருவிகள்',
+      image: 'படக் கருவிகள்',
+      'scan-create': 'ஸ்கேன் & உருவாக்கம்',
+      'view-manage': 'பார்வை & மேலாண்மை',
+    },
+    items: {
+      'pdf-compress': {
+        name: 'PDF சுருக்கம்',
+        desc: 'தரத் தேர்வு அல்லது இலக்கு KB/MB அளவுடன் PDF கோப்பின் அளவைக் குறை.',
+      },
+      'image-compress': {
+        name: 'படம் சுருக்கம்',
+        desc: 'JPG, JPEG, PNG மற்றும் WebP படங்களை இலக்கு அளவுடன் சுருக்கு.',
+      },
+      settings: {
+        desc: 'மொழி, ஒளி/இருண்ட தோற்றம், ஸ்கேனர் அமைப்புகள் மற்றும் சேமிப்பகம்.',
+      },
+    },
   },
 };
 
@@ -1043,13 +1483,13 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     },
     home: {
       headline: 'निजी तौर पर PDF स्कैन, सुधारें और संपादित करें।',
-      subtitle: 'सब कुछ आपके डिवाइस पर चलता है — बिना अपलोड के, तुरंत सत्र रिकवरी और 21 PDF टूल्स के साथ।',
+      subtitle: 'सब कुछ आपके डिवाइस पर चलता है — बिना अपलोड के, तुरंत सत्र रिकवरी और 39 PDF टूल्स के साथ।',
       shortcuts: {
         scanDoc: 'दस्तावेज़ स्कैन', scanDocDesc: 'ऑटो-क्रॉप, पर्सपेक्टिव सुधार और शैडो सफ़ाई',
         scanBook: 'पुस्तक स्कैन', scanBookDesc: 'दो-पृष्ठ पहचान और मध्य रीढ़ विभाजन',
         scanPhoto: 'फ़ोटो स्कैन', scanPhotoDesc: 'रंग सुधार और पुरानी फ़ोटो बहाली',
         openPdf: 'PDF खोलें', openPdfDesc: 'देखें, टेक्स्ट खोजें, ज़ूम और प्रिंट करें',
-        allTools: 'सभी PDF टूल्स', allToolsDesc: '21 संपादन, अनुकूलन, सुरक्षा और रूपांतरण टूल्स',
+        allTools: 'सभी PDF टूल्स', allToolsDesc: '39 संपादन, अनुकूलन, सुरक्षा और रूपांतरण टूल्स',
         recentDocs: 'हाल के दस्तावेज़', recentDocsDesc: 'फ़ोल्डर, पसंदीदा और डुप्लीकेट जांचें',
       },
       recoveryBannerTitle: 'अधूरा स्कैन सत्र मिला',
@@ -1070,7 +1510,7 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     tools: {
       title: 'सभी PDF टूल्स',
       searchPlaceholder: 'PDF टूल्स खोजें...',
-      categories: { all: 'सभी (21)', editing: 'संपादन (9)', optimization: 'अनुकूलन (4)', security: 'सुरक्षा (3)', conversion: 'रूपांतरण (5)' },
+      categories: { all: 'सभी (24)', editing: 'संपादन (10)', optimization: 'अनुकूलन (4)', security: 'सुरक्षा (3)', conversion: 'रूपांतरण (7)' },
       runTool: 'फ़ाइल प्रोसेस करें',
     },
     documents: { title: 'दस्तावेज़', newFolder: 'नया फ़ोल्डर', findDuplicates: 'डुप्लीकेट जांचें', sortName: 'नाम', sortDate: 'तारीख', sortSize: 'आकार' },
@@ -1090,13 +1530,13 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     },
     home: {
       headline: 'PDFs privat scannen, verbessern und bearbeiten.',
-      subtitle: 'Alles läuft lokal auf Ihrem Gerät — ohne Uploads, mit Sitzungswiederherstellung und 21 PDF-Werkzeugen.',
+      subtitle: 'Alles läuft lokal auf Ihrem Gerät — ohne Uploads, mit Sitzungswiederherstellung und 39 PDF-Werkzeugen.',
       shortcuts: {
         scanDoc: 'Dokument scannen', scanDocDesc: 'Auto-Zuschnitt, Perspektive & Schattenkorrektur',
         scanBook: 'Buch scannen', scanBookDesc: 'Doppelseiten-Erkennung & Falztrennung',
         scanPhoto: 'Foto scannen', scanPhotoDesc: 'Farbverbesserung & Fotorestaurierung',
         openPdf: 'PDF öffnen', openPdfDesc: 'Lesen, Text suchen, zoomen & drucken',
-        allTools: 'Alle PDF-Tools', allToolsDesc: '21 Bearbeitungs-, Sicherheits- & Konvertierungstools',
+        allTools: 'Alle PDF-Tools', allToolsDesc: '39 Bearbeitungs-, Sicherheits- & Konvertierungstools',
         recentDocs: 'Letzte Dokumente', recentDocsDesc: 'Ordner, Favoriten & Duplikatprüfung',
       },
       recoveryBannerTitle: 'Offene Scan-Sitzung gefunden',
@@ -1117,7 +1557,7 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     tools: {
       title: 'Alle PDF-Tools',
       searchPlaceholder: 'Tools suchen...',
-      categories: { all: 'Alle (21)', editing: 'Bearbeiten (9)', optimization: 'Optimieren (4)', security: 'Sicherheit (3)', conversion: 'Konvertieren (5)' },
+      categories: { all: 'Alle (24)', editing: 'Bearbeiten (10)', optimization: 'Optimieren (4)', security: 'Sicherheit (3)', conversion: 'Konvertieren (7)' },
       runTool: 'Datei verarbeiten',
     },
     documents: { title: 'Dokumente', newFolder: 'Neuer Ordner', findDuplicates: 'Duplikate prüfen', sortName: 'Name', sortDate: 'Datum', sortSize: 'Größe' },
@@ -1137,13 +1577,13 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     },
     home: {
       headline: 'Escanea, restaura y edita PDFs en privado.',
-      subtitle: 'Todo se procesa en tu dispositivo sin subidas, con recuperación de sesión y 21 herramientas PDF.',
+      subtitle: 'Todo se procesa en tu dispositivo sin subidas, con recuperación de sesión y 39 herramientas PDF.',
       shortcuts: {
         scanDoc: 'Escanear documento', scanDocDesc: 'Recorte automático y corrección de sombras',
         scanBook: 'Escanear libro', scanBookDesc: 'Detección de doble página y división del lomo',
         scanPhoto: 'Escanear foto', scanPhotoDesc: 'Mejora de color y restauración de fotos',
         openPdf: 'Abrir PDF', openPdfDesc: 'Ver, buscar texto, zoom e imprimir',
-        allTools: 'Todas las herramientas', allToolsDesc: '21 utilidades de edición, seguridad y conversión',
+        allTools: 'Todas las herramientas', allToolsDesc: '39 utilidades de edición, seguridad y conversión',
         recentDocs: 'Documentos recientes', recentDocsDesc: 'Carpetas, favoritos y duplicados',
       },
       recoveryBannerTitle: 'Sesión de escaneo sin terminar',
@@ -1164,7 +1604,7 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     tools: {
       title: 'Todas las herramientas PDF',
       searchPlaceholder: 'Buscar herramientas...',
-      categories: { all: 'Todas (21)', editing: 'Edición (9)', optimization: 'Optimización (4)', security: 'Seguridad (3)', conversion: 'Conversión (5)' },
+      categories: { all: 'Todas (24)', editing: 'Edición (10)', optimization: 'Optimización (4)', security: 'Seguridad (3)', conversion: 'Conversión (7)' },
       runTool: 'Procesar archivo',
     },
     documents: { title: 'Documentos', newFolder: 'Nueva carpeta', findDuplicates: 'Buscar duplicados', sortName: 'Nombre', sortDate: 'Fecha', sortSize: 'Tamaño' },
@@ -1184,13 +1624,13 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     },
     home: {
       headline: 'Numérisez et éditez vos PDF en toute confidentialité.',
-      subtitle: 'Traitement 100 % local sans envoi, récupération de session instantanée et 21 outils PDF.',
+      subtitle: 'Traitement 100 % local sans envoi, récupération de session instantanée et 39 outils PDF.',
       shortcuts: {
         scanDoc: 'Scanner un document', scanDocDesc: 'Recadrage auto et suppression des ombres',
         scanBook: 'Scanner un livre', scanBookDesc: 'Double page et séparation de la reliure',
         scanPhoto: 'Scanner une photo', scanPhotoDesc: 'Amélioration des couleurs et restauration',
         openPdf: 'Ouvrir un PDF', openPdfDesc: 'Lire, rechercher, zoomer et imprimer',
-        allTools: 'Tous les outils PDF', allToolsDesc: '21 utilitaires d’édition, sécurité et conversion',
+        allTools: 'Tous les outils PDF', allToolsDesc: '39 utilitaires d’édition, sécurité et conversion',
         recentDocs: 'Documents récents', recentDocsDesc: 'Dossiers, favoris et doublons',
       },
       recoveryBannerTitle: 'Session de scan interrompue',
@@ -1211,7 +1651,7 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     tools: {
       title: 'Tous les outils PDF',
       searchPlaceholder: 'Rechercher un outil...',
-      categories: { all: 'Tous (21)', editing: 'Édition (9)', optimization: 'Optimisation (4)', security: 'Sécurité (3)', conversion: 'Conversion (5)' },
+      categories: { all: 'Tous (24)', editing: 'Édition (10)', optimization: 'Optimisation (4)', security: 'Sécurité (3)', conversion: 'Conversion (7)' },
       runTool: 'Traiter le fichier',
     },
     documents: { title: 'Documents', newFolder: 'Nouveau dossier', findDuplicates: 'Doublons', sortName: 'Nom', sortDate: 'Date', sortSize: 'Taille' },
@@ -1231,13 +1671,13 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     },
     home: {
       headline: 'Pindai, pulihkan, dan edit PDF secara privat.',
-      subtitle: 'Semua berjalan di perangkat Anda tanpa unggahan, pemulihan sesi otomatis, dan 21 alat PDF.',
+      subtitle: 'Semua berjalan di perangkat Anda tanpa unggahan, pemulihan sesi otomatis, dan 39 alat PDF.',
       shortcuts: {
         scanDoc: 'Pindai Dokumen', scanDocDesc: 'Potong otomatis & bersihkan bayangan',
         scanBook: 'Pindai Buku', scanBookDesc: 'Deteksi dua halaman & pisah tengah',
         scanPhoto: 'Pindai Foto', scanPhotoDesc: 'Peningkatan warna & restorasi foto',
         openPdf: 'Buka PDF', openPdfDesc: 'Lihat, cari teks, zoom & cetak',
-        allTools: 'Semua Alat PDF', allToolsDesc: '21 alat edit, optimasi, keamanan & konversi',
+        allTools: 'Semua Alat PDF', allToolsDesc: '39 alat edit, optimasi, keamanan & konversi',
         recentDocs: 'Dokumen Terbaru', recentDocsDesc: 'Folder, favorit & deteksi duplikat',
       },
       recoveryBannerTitle: 'Sesi pindai belum selesai ditemukan',
@@ -1273,13 +1713,13 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     },
     home: {
       headline: 'Scansiona e modifica PDF in totale privacy.',
-      subtitle: 'Tutto viene elaborato localmente senza caricamenti, con recupero sessione e 21 strumenti PDF.',
+      subtitle: 'Tutto viene elaborato localmente senza caricamenti, con recupero sessione e 39 strumenti PDF.',
       shortcuts: {
         scanDoc: 'Scansiona documento', scanDocDesc: 'Ritaglio automatico e rimozione ombre',
         scanBook: 'Scansiona libro', scanBookDesc: 'Doppia pagina e divisione della rilegatura',
         scanPhoto: 'Scansiona foto', scanPhotoDesc: 'Miglioramento colore e restauro',
         openPdf: 'Apri PDF', openPdfDesc: 'Leggi, cerca testo, zoom e stampa',
-        allTools: 'Tutti gli strumenti', allToolsDesc: '21 funzioni di modifica, sicurezza e conversione',
+        allTools: 'Tutti gli strumenti', allToolsDesc: '39 funzioni di modifica, sicurezza e conversione',
         recentDocs: 'Documenti recenti', recentDocsDesc: 'Cartelle, preferiti e duplicati',
       },
       recoveryBannerTitle: 'Sessione di scansione salvata',
@@ -1315,13 +1755,13 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     },
     home: {
       headline: 'PDFを安全にスキャン・補正・編集。',
-      subtitle: 'すべての処理は端末内で完結。セッション自動復元と21のPDFツールを搭載。',
+      subtitle: 'すべての処理は端末内で完結。セッション自動復元と39のPDFツールを搭載。',
       shortcuts: {
         scanDoc: '書類をスキャン', scanDocDesc: '自動切り抜き・台形補正・影除去',
         scanBook: '本をスキャン', scanBookDesc: '見開き検出と左右ページ分割',
         scanPhoto: '写真をスキャン', scanPhotoDesc: '高画質スキャンと色調補正・修復',
         openPdf: 'PDFを開く', openPdfDesc: '閲覧・検索・拡大縮小・印刷',
-        allTools: 'すべてのツール', allToolsDesc: '編集・最適化・セキュリティ・変換の21機能',
+        allTools: 'すべてのツール', allToolsDesc: '編集・最適化・セキュリティ・変換の39機能',
         recentDocs: '最近のファイル', recentDocsDesc: 'フォルダ整理・お気に入り・重複検出',
       },
       recoveryBannerTitle: '未完了のスキャンセッションがあります',
@@ -1357,13 +1797,13 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     },
     home: {
       headline: 'Digitalize e edite PDFs com privacidade.',
-      subtitle: 'Tudo roda no seu dispositivo sem uploads, com recuperação de sessão e 21 ferramentas PDF.',
+      subtitle: 'Tudo roda no seu dispositivo sem uploads, com recuperação de sessão e 39 ferramentas PDF.',
       shortcuts: {
         scanDoc: 'Digitalizar Documento', scanDocDesc: 'Recorte automático e remoção de sombras',
         scanBook: 'Digitalizar Livro', scanBookDesc: 'Página dupla e divisão da lombada',
         scanPhoto: 'Digitalizar Foto', scanPhotoDesc: 'Realce de cor e restauração de fotos',
         openPdf: 'Abrir PDF', openPdfDesc: 'Ler, buscar texto, zoom e imprimir',
-        allTools: 'Todas as Ferramentas', allToolsDesc: '21 utilitários de edição, segurança e conversão',
+        allTools: 'Todas as Ferramentas', allToolsDesc: '39 utilitários de edição, segurança e conversão',
         recentDocs: 'Documentos Recentes', recentDocsDesc: 'Pastas, favoritos e duplicados',
       },
       recoveryBannerTitle: 'Sessão de digitalização encontrada',
@@ -1399,13 +1839,13 @@ const partialLocales: Record<Exclude<LocaleCode, 'en' | 'ta'>, DeepPartial<Trans
     },
     home: {
       headline: '在本地安全扫描、修复与编辑 PDF。',
-      subtitle: '所有操作均在您的设备离线完成，零上传，支持扫描会话自动恢复与 21 项 PDF 工具。',
+      subtitle: '所有操作均在您的设备离线完成，零上传，支持扫描会话自动恢复与 39 项 PDF 工具。',
       shortcuts: {
         scanDoc: '扫描文档', scanDocDesc: '自动裁边、透视校正与去阴影',
         scanBook: '扫描书籍', scanBookDesc: '双页识别与中缝自动拆分',
         scanPhoto: '扫描照片', scanPhotoDesc: '色彩增强与老照片修复',
         openPdf: '打开 PDF', openPdfDesc: '阅读、搜索文本、缩放与打印',
-        allTools: '全部 PDF 工具', allToolsDesc: '21 项编辑、优化、安全与转换工具',
+        allTools: '全部 PDF 工具', allToolsDesc: '39 项编辑、优化、安全与转换工具',
         recentDocs: '最近文档', recentDocsDesc: '文件夹、收藏与重复文件检测',
       },
       recoveryBannerTitle: '发现未完成的扫描会话',

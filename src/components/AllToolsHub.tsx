@@ -1,0 +1,296 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowLeftRight,
+  ArrowUpDown,
+  Bookmark,
+  BookOpen,
+  Contrast,
+  Crop,
+  FileCode2,
+  FileImage,
+  FilePlus2,
+  FileSpreadsheet,
+  FileText,
+  FolderArchive,
+  FolderOpen,
+  GitCompareArrows,
+  Hash,
+  Image as ImageIcon,
+  ImageDown,
+  ImagePlus,
+  Images,
+  Layers,
+  Lock,
+  Minimize2,
+  PenTool,
+  Presentation,
+  RotateCw,
+  ScanText,
+  Scissors,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  Stamp,
+  Star,
+  Trash2,
+  Unlock,
+  Wrench,
+  X,
+} from 'lucide-react';
+import {
+  ALL_TOOLS_CATALOG,
+  HUB_CATEGORY_ORDER,
+  HubToolEntry,
+  filterHubTools,
+  filterVisibleCatalog,
+  getHubToolById,
+} from '../data/toolsHubCatalog';
+import { TranslationStrings } from '../i18n/translations';
+
+const HUB_ICON_MAP: Record<string, React.ReactNode> = {
+  ArrowLeftRight: <ArrowLeftRight className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  ArrowUpDown: <ArrowUpDown className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Bookmark: <Bookmark className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  BookOpen: <BookOpen className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Contrast: <Contrast className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Crop: <Crop className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  FileCode2: <FileCode2 className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  FileImage: <FileImage className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  FilePlus2: <FilePlus2 className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  FileSpreadsheet: <FileSpreadsheet className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  FileText: <FileText className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  FolderArchive: <FolderArchive className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  FolderOpen: <FolderOpen className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  GitCompareArrows: <GitCompareArrows className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Hash: <Hash className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Image: <ImageIcon className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  ImageDown: <ImageDown className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  ImagePlus: <ImagePlus className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Images: <Images className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Layers: <Layers className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Lock: <Lock className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Minimize2: <Minimize2 className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  PenTool: <PenTool className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Presentation: <Presentation className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  RotateCw: <RotateCw className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  ScanText: <ScanText className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Scissors: <Scissors className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Settings: <Settings className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  SlidersHorizontal: <SlidersHorizontal className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Stamp: <Stamp className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Trash2: <Trash2 className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Unlock: <Unlock className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+  Wrench: <Wrench className="h-[22px] w-[22px]" strokeWidth={1.6} />,
+};
+
+interface AllToolsHubProps {
+  t: TranslationStrings;
+  isOnline: boolean;
+  layoutMode: 'grid' | 'list';
+  onChangeLayoutMode: (m: 'grid' | 'list') => void;
+  favoriteIds: string[];
+  recentIds: string[];
+  onToggleFavorite: (toolId: string) => void;
+  onOpenTool: (entry: HubToolEntry) => void;
+}
+
+export const AllToolsHub: React.FC<AllToolsHubProps> = ({
+  t,
+  isOnline,
+  favoriteIds,
+  recentIds,
+  onToggleFavorite,
+  onOpenTool,
+}) => {
+  const [search, setSearch] = useState('');
+
+  const visibleCatalog = useMemo(
+    () => filterVisibleCatalog(ALL_TOOLS_CATALOG, isOnline),
+    [isOnline]
+  );
+
+  const favoriteTools = useMemo(
+    () =>
+      favoriteIds
+        .map((id) => getHubToolById(id))
+        .filter(
+          (entry): entry is HubToolEntry =>
+            Boolean(entry) && (isOnline || entry!.availability === 'offline')
+        ),
+    [favoriteIds, isOnline]
+  );
+
+  const recentTools = useMemo(
+    () =>
+      recentIds
+        .map((id) => getHubToolById(id))
+        .filter(
+          (entry): entry is HubToolEntry =>
+            Boolean(entry) && (isOnline || entry!.availability === 'offline')
+        ),
+    [recentIds, isOnline]
+  );
+
+  const isSearching = search.trim().length > 0;
+
+  const filteredTools = useMemo(
+    () => filterHubTools(visibleCatalog, t, 'all', search),
+    [visibleCatalog, t, search]
+  );
+
+  const visibleSections = useMemo(
+    () =>
+      HUB_CATEGORY_ORDER.map((cat) => ({
+        cat,
+        entries: filteredTools.filter((item) => item.category === cat),
+      })).filter((section) => section.entries.length > 0),
+    [filteredTools]
+  );
+
+  const renderToolItem = (entry: HubToolEntry, keyPrefix: string) => {
+    const copy = entry.getCopy(t);
+    const isFav = favoriteIds.includes(entry.id);
+    const icon = HUB_ICON_MAP[entry.icon] ?? (
+      <Wrench className="h-[22px] w-[22px]" strokeWidth={1.6} />
+    );
+
+    return (
+      <div
+        key={`${keyPrefix}-${entry.id}`}
+        className="group relative flex flex-col items-center rounded-xl hover:bg-theme-accent"
+      >
+        <button
+          type="button"
+          onClick={() => onOpenTool(entry)}
+          title={copy.desc}
+          aria-label={`${copy.name} — ${copy.desc}`}
+          className="flex w-full flex-col items-center justify-start gap-2 rounded-xl px-2 py-3 text-center text-theme-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-border-strong"
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center text-theme-text group-hover:text-white">
+            {icon}
+          </span>
+          <span className="text-xs font-medium leading-snug text-theme-text group-hover:text-white">
+            {copy.name}
+          </span>
+          {entry.availability === 'online' && (
+            <span className="text-[10px] leading-none text-theme-muted group-hover:text-white/80">
+              {t.toolsHub.onlineOnlyTag}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onToggleFavorite(entry.id)}
+          aria-pressed={isFav}
+          aria-label={isFav ? t.toolsHub.removeFavorite : t.toolsHub.addFavorite}
+          className={`absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-md focus-visible:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-theme-border-strong ${
+            isFav
+              ? 'text-theme-text opacity-100'
+              : 'text-theme-muted opacity-0 group-hover:opacity-100 hover:text-theme-text'
+          }`}
+        >
+          <Star className={`h-3 w-3 ${isFav ? 'fill-current' : ''}`} strokeWidth={1.75} />
+        </button>
+      </div>
+    );
+  };
+
+  const renderToolGrid = (entries: HubToolEntry[], keyPrefix: string) => (
+    <div className="grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-4 sm:gap-x-4 sm:gap-y-6">
+      {entries.map((entry) => renderToolItem(entry, keyPrefix))}
+    </div>
+  );
+
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-8 pb-6">
+      {/* Header + Subtitle + Search Bar */}
+      <div className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="font-display text-2xl font-bold tracking-tight text-theme-text sm:text-3xl">
+            {t.toolsHub.title}
+          </h2>
+          <p className="text-sm text-theme-muted">{t.toolsHub.subtitle}</p>
+          <p className="text-xs tabular-nums text-theme-muted/90">
+            {visibleCatalog.length}{' '}
+            {isOnline ? t.toolsHub.onlineCatalogNote : t.toolsHub.offlineCatalogNote}
+          </p>
+        </div>
+
+        <div className="relative">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted"
+            strokeWidth={1.75}
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t.toolsHub.searchPlaceholder}
+            aria-label={t.toolsHub.searchPlaceholder}
+            className="w-full rounded-xl border border-theme-border bg-theme-surface py-2.5 pl-10 pr-10 text-sm text-theme-text focus:border-theme-text focus:outline-none"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label={t.toolsHub.clearSearch}
+              className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-theme-muted hover:bg-theme-soft hover:text-theme-text"
+            >
+              <X className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Vertical Category Sections (No horizontal category tabs) */}
+      {isSearching && visibleSections.length === 0 ? (
+        <div className="py-12 text-center">
+          <p className="text-sm text-theme-muted">{t.common.noResults}</p>
+        </div>
+      ) : (
+        <div className="space-y-10 sm:space-y-12">
+          {/* Favourite Tools (only shown when populated and not searching) */}
+          {!isSearching && favoriteTools.length > 0 && (
+            <section className="space-y-4" aria-labelledby="hub-favorites-heading">
+              <h3
+                id="hub-favorites-heading"
+                className="font-display text-lg font-bold uppercase tracking-wide text-theme-text sm:text-xl"
+              >
+                {t.toolsHub.favoritesTitle}
+              </h3>
+              {renderToolGrid(favoriteTools, 'fav')}
+            </section>
+          )}
+
+          {/* Recently Used (only shown when populated and not searching) */}
+          {!isSearching && recentTools.length > 0 && (
+            <section className="space-y-4" aria-labelledby="hub-recent-heading">
+              <h3
+                id="hub-recent-heading"
+                className="font-display text-lg font-bold uppercase tracking-wide text-theme-text sm:text-xl"
+              >
+                {t.toolsHub.recentTitle}
+              </h3>
+              {renderToolGrid(recentTools, 'recent')}
+            </section>
+          )}
+
+          {/* All 6 Required Categories */}
+          {visibleSections.map(({ cat, entries }) => (
+            <section key={cat} aria-labelledby={`hub-cat-${cat}`} className="space-y-4">
+              <h3
+                id={`hub-cat-${cat}`}
+                className="font-display text-lg font-bold uppercase tracking-wide text-theme-text sm:text-xl"
+              >
+                {t.toolsHub.categories[cat]}
+              </h3>
+              {renderToolGrid(entries, cat)}
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

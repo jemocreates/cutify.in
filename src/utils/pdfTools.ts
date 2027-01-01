@@ -15,7 +15,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
 ).toString();
 
 export const PDF_TOOLS: PdfToolDefinition[] = [
-  // Editing (9)
+  // Editing (10)
   { id: 'merge', category: 'editing', icon: 'Layers' },
   { id: 'split', category: 'editing', icon: 'Scissors' },
   { id: 'delete-pages', category: 'editing', icon: 'Trash2' },
@@ -24,22 +24,25 @@ export const PDF_TOOLS: PdfToolDefinition[] = [
   { id: 'signature', category: 'editing', icon: 'PenTool' },
   { id: 'watermark', category: 'editing', icon: 'Stamp' },
   { id: 'page-numbers', category: 'editing', icon: 'Hash' },
-  { id: 'bookmarks', category: 'editing', icon: 'Bookmark' },
+  { id: 'bookmarks', category: 'editing', icon: 'Bookmark', availability: 'offline' },
+  { id: 'pdf-redact-crop', category: 'editing', icon: 'Crop', availability: 'offline' },
   // Optimization (4)
-  { id: 'compress', category: 'optimization', icon: 'Minimize2' },
-  { id: 'grayscale', category: 'optimization', icon: 'Contrast' },
-  { id: 'repair', category: 'optimization', icon: 'Wrench' },
-  { id: 'compare', category: 'optimization', icon: 'GitCompareArrows' },
+  { id: 'compress', category: 'optimization', icon: 'Minimize2', availability: 'offline' },
+  { id: 'grayscale', category: 'optimization', icon: 'Contrast', availability: 'offline' },
+  { id: 'repair', category: 'optimization', icon: 'Wrench', availability: 'offline' },
+  { id: 'compare', category: 'optimization', icon: 'GitCompareArrows', availability: 'offline' },
   // Security (3)
-  { id: 'protect', category: 'security', icon: 'Lock' },
-  { id: 'unlock', category: 'security', icon: 'Unlock' },
-  { id: 'metadata', category: 'security', icon: 'FileCode2' },
-  // Conversion (5)
-  { id: 'pdf-to-image', category: 'conversion', icon: 'Image' },
-  { id: 'image-to-pdf', category: 'conversion', icon: 'FilePlus2' },
-  { id: 'pdf-to-zip', category: 'conversion', icon: 'FolderArchive' },
-  { id: 'extract-images', category: 'conversion', icon: 'Images' },
-  { id: 'pdf-to-text', category: 'conversion', icon: 'FileText' },
+  { id: 'protect', category: 'security', icon: 'Lock', availability: 'offline' },
+  { id: 'unlock', category: 'security', icon: 'Unlock', availability: 'offline' },
+  { id: 'metadata', category: 'security', icon: 'FileCode2', availability: 'offline' },
+  // Conversion (7)
+  { id: 'convert', category: 'conversion', icon: 'ArrowLeftRight', availability: 'offline' },
+  { id: 'pdf-to-image', category: 'conversion', icon: 'Image', availability: 'offline' },
+  { id: 'image-to-pdf', category: 'conversion', icon: 'FilePlus2', availability: 'offline' },
+  { id: 'pdf-to-zip', category: 'conversion', icon: 'FolderArchive', availability: 'offline' },
+  { id: 'extract-images', category: 'conversion', icon: 'Images', availability: 'offline' },
+  { id: 'pdf-to-text', category: 'conversion', icon: 'FileText', availability: 'offline' },
+  { id: 'image-editor', category: 'conversion', icon: 'SlidersHorizontal', availability: 'offline' },
 ];
 
 export async function openPdfJsDocument(bytes: Uint8Array, password?: string) {
@@ -523,4 +526,138 @@ export async function extractPdfText(blob: Blob): Promise<string> {
     chunks.push(`--- Page ${i} ---\n${lines.join('\n')}`);
   }
   return chunks.join('\n\n');
+}
+
+export interface PdfRedactionBox {
+  pageNumber: number; // 1-based
+  xPct: number; // 0..1 from left
+  yPct: number; // 0..1 from top
+  wPct: number; // 0..1
+  hPct: number; // 0..1
+}
+
+export interface PdfMarginCrop {
+  topPct: number; // 0..0.45
+  rightPct: number; // 0..0.45
+  bottomPct: number; // 0..0.45
+  leftPct: number; // 0..0.45
+  applyToAll: boolean;
+  targetPage: number; // 1-based when applyToAll is false
+}
+
+// 22. Permanent PDF Redact & Margin Crop (rasterizes redacted pages so underlying text cannot leak)
+export async function redactAndCropPdf(
+  blob: Blob,
+  redactions: PdfRedactionBox[],
+  crop: PdfMarginCrop,
+  onProgress?: (pct: number) => void
+): Promise<Blob> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const hasCrop =
+    crop.topPct > 0 || crop.rightPct > 0 || crop.bottomPct > 0 || crop.leftPct > 0;
+  const redactedPages = new Set(redactions.map((r) => r.pageNumber));
+
+  // Fast vector-preserving path when no pages have redaction boxes
+  if (redactedPages.size === 0) {
+    const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    if (hasCrop) {
+      doc.getPages().forEach((page, idx) => {
+        const pageNum = idx + 1;
+        if (!crop.applyToAll && pageNum !== crop.targetPage) return;
+        const { width, height } = page.getSize();
+        const x = width * crop.leftPct;
+        const y = height * crop.bottomPct;
+        const w = Math.max(24, width * (1 - crop.leftPct - crop.rightPct));
+        const h = Math.max(24, height * (1 - crop.topPct - crop.bottomPct));
+        page.setCropBox(x, y, w, h);
+        page.setMediaBox(x, y, w, h);
+      });
+    }
+    onProgress?.(100);
+    return pdfBytesToBlob(await doc.save());
+  }
+
+  // Hybrid path: rasterize redacted pages cleanly so hidden text streams are permanently destroyed
+  const pdfJs = await openPdfJsDocument(bytes);
+  const srcDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const out = await PDFDocument.create();
+
+  for (let i = 1; i <= pdfJs.numPages; i++) {
+    const applyCropHere = hasCrop && (crop.applyToAll || i === crop.targetPage);
+    if (redactedPages.has(i)) {
+      const origPage = await pdfJs.getPage(i);
+      const baseVp = origPage.getViewport({ scale: 1 });
+      const canvas = await renderPdfPageToCanvas(pdfJs, i, 2.0, false);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas context unavailable');
+      ctx.fillStyle = '#000000';
+      for (const box of redactions) {
+        if (box.pageNumber !== i) continue;
+        ctx.fillRect(
+          box.xPct * canvas.width,
+          box.yPct * canvas.height,
+          box.wPct * canvas.width,
+          box.hPct * canvas.height
+        );
+      }
+
+      const sx = applyCropHere ? Math.round(crop.leftPct * canvas.width) : 0;
+      const sy = applyCropHere ? Math.round(crop.topPct * canvas.height) : 0;
+      const sw = Math.max(
+        24,
+        applyCropHere
+          ? Math.round((1 - crop.leftPct - crop.rightPct) * canvas.width)
+          : canvas.width
+      );
+      const sh = Math.max(
+        24,
+        applyCropHere
+          ? Math.round((1 - crop.topPct - crop.bottomPct) * canvas.height)
+          : canvas.height
+      );
+
+      let exportCanvas = canvas;
+      if (applyCropHere) {
+        const cropped = document.createElement('canvas');
+        cropped.width = sw;
+        cropped.height = sh;
+        const cctx = cropped.getContext('2d');
+        if (!cctx) throw new Error('Canvas context unavailable');
+        cctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+        exportCanvas = cropped;
+      }
+
+      const jpgBlob = await new Promise<Blob>((resolve, reject) => {
+        exportCanvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error('Failed to encode redacted page'))),
+          'image/jpeg',
+          0.92
+        );
+      });
+      const jpg = await out.embedJpg(new Uint8Array(await jpgBlob.arrayBuffer()));
+      const outW = applyCropHere
+        ? Math.max(24, baseVp.width * (1 - crop.leftPct - crop.rightPct))
+        : baseVp.width;
+      const outH = applyCropHere
+        ? Math.max(24, baseVp.height * (1 - crop.topPct - crop.bottomPct))
+        : baseVp.height;
+      const newPage = out.addPage([outW, outH]);
+      newPage.drawImage(jpg, { x: 0, y: 0, width: outW, height: outH });
+    } else {
+      const [copied] = await out.copyPages(srcDoc, [i - 1]);
+      if (applyCropHere) {
+        const { width, height } = copied.getSize();
+        const x = width * crop.leftPct;
+        const y = height * crop.bottomPct;
+        const w = Math.max(24, width * (1 - crop.leftPct - crop.rightPct));
+        const h = Math.max(24, height * (1 - crop.topPct - crop.bottomPct));
+        copied.setCropBox(x, y, w, h);
+        copied.setMediaBox(x, y, w, h);
+      }
+      out.addPage(copied);
+    }
+    onProgress?.(Math.round((i / pdfJs.numPages) * 100));
+  }
+
+  return pdfBytesToBlob(await out.save({ useObjectStreams: true }));
 }

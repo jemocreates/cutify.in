@@ -19,8 +19,8 @@ export default defineConfig(() => {
           short_name: 'Cutify',
           description:
             'Offline-first PDF toolkit with Book Scanner, Photo Scanner, automatic cropping, perspective correction, and session recovery.',
-          theme_color: '#C83226',
-          background_color: '#F7F7F5',
+          theme_color: '#0A0A0A',
+          background_color: '#FFFFFF',
           display: 'standalone',
           start_url: '/',
           scope: '/',

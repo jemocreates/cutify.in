@@ -57,7 +57,7 @@ export const InteractiveCropOverlay: React.FC<InteractiveCropOverlayProps> = ({
   const spineBot = lerpPoint(corners[3], corners[2], spineX);
 
   return (
-    <div className="flex w-full justify-center rounded-lg bg-[#0D0F12]">
+    <div className="flex w-full justify-center rounded-2xl bg-[#0A0A0A]">
       <div
         ref={containerRef}
         onPointerMove={handlePointerMove}
@@ -96,7 +96,7 @@ export const InteractiveCropOverlay: React.FC<InteractiveCropOverlayProps> = ({
           <polygon
             points={polyPoints}
             fill="none"
-            stroke="#E04A3E"
+            stroke="#FFFFFF"
             strokeWidth="0.65"
             vectorEffect="non-scaling-stroke"
           />
@@ -106,7 +106,7 @@ export const InteractiveCropOverlay: React.FC<InteractiveCropOverlayProps> = ({
               y1={spineTop.y * 100}
               x2={spineBot.x * 100}
               y2={spineBot.y * 100}
-              stroke="#FBBF24"
+              stroke="#D4D4D4"
               strokeWidth="0.7"
               strokeDasharray="2,1.5"
               vectorEffect="non-scaling-stroke"
@@ -126,7 +126,7 @@ export const InteractiveCropOverlay: React.FC<InteractiveCropOverlayProps> = ({
               setDragging(idx);
             }}
             style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%` }}
-            className="absolute z-10 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#C83226] shadow-md transition-transform hover:scale-110 active:scale-125"
+            className="absolute z-10 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-theme-accent shadow-md transition-transform hover:scale-110 active:scale-125"
           />
         ))}
 
@@ -144,7 +144,7 @@ export const InteractiveCropOverlay: React.FC<InteractiveCropOverlayProps> = ({
               left: `${((spineTop.x + spineBot.x) / 2) * 100}%`,
               top: `${((spineTop.y + spineBot.y) / 2) * 100}%`,
             }}
-            className="absolute z-10 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#17191C] bg-amber-400 text-[10px] font-bold text-[#17191C] shadow-md"
+            className="absolute z-10 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#0A0A0A] bg-white text-[10px] font-bold text-[#0A0A0A] shadow-md"
           >
             ||
           </button>

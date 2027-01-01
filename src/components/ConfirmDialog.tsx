@@ -37,26 +37,26 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-theme-overlay p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-[#E4E4E0] bg-white p-6 shadow-xl dark:border-[#2C3138] dark:bg-[#181B1F]">
+      <div className="w-full max-w-md rounded-2xl border border-theme-border bg-theme-surface p-6 shadow-xl">
         <h2
           id="confirm-dialog-title"
-          className="font-display text-lg font-semibold text-[#17191C] dark:text-[#F0F1F2]"
+          className="font-display text-lg font-semibold text-theme-text"
         >
           {title}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-[#575C63] dark:text-[#A4ABB5]">
+        <p className="mt-2 text-sm leading-relaxed text-theme-muted">
           {description}
         </p>
         <div className="mt-6 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onCancel}
-            className="whitespace-nowrap rounded-lg border border-[#DCDCD7] px-4 py-2 text-sm font-medium text-[#373B40] transition-colors hover:bg-[#F2F2EE] dark:border-[#323840] dark:text-[#D1D5DB] dark:hover:bg-[#23272D]"
+            className="whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-4 py-2 text-sm font-medium text-theme-text transition-colors hover:border-theme-border-strong hover:bg-theme-muted-surface"
           >
             {cancelLabel}
           </button>
@@ -64,10 +64,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             ref={confirmRef}
             type="button"
             onClick={onConfirm}
-            className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors ${
+            className={`whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${
               destructive
-                ? 'bg-[#C83226] hover:bg-[#A9281D]'
-                : 'bg-[#17191C] hover:bg-[#2D3138] dark:bg-[#C83226] dark:hover:bg-[#A9281D]'
+                ? 'bg-theme-accent text-theme-on-accent hover:bg-theme-accent-hover active:bg-theme-accent-active'
+                : 'bg-theme-navy text-theme-on-navy hover:bg-theme-navy-hover'
             }`}
           >
             {confirmLabel}

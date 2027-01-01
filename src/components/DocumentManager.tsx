@@ -16,7 +16,6 @@ import { DocumentItem, FolderItem } from '../types';
 import { TranslationStrings } from '../i18n/translations';
 import {
   collectAllTags,
-  downloadBlob,
   filterDocumentsByTag,
   findDuplicateGroups,
   formatBytes,
@@ -24,6 +23,7 @@ import {
   parseTagInput,
   sortDocuments,
 } from '../utils/helpers';
+import { notifyDownloadResult, saveFileBlob, shareFileBlob } from '../utils/download';
 import { getDocumentBlob } from '../utils/storage';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -118,17 +118,12 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
 
   const handleShare = async (doc: DocumentItem) => {
     const blob = await getDocumentBlob(doc.id);
-    if (!blob) return;
-    const file = new File([blob], doc.name, { type: doc.mimeType });
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ title: doc.name, files: [file] });
-        return;
-      } catch {
-        // User cancelled or unsupported
-      }
+    if (!blob) {
+      onToast(t.common.downloadFailed, 'error');
+      return;
     }
-    downloadBlob(blob, doc.name);
+    const result = await shareFileBlob(blob, doc.name);
+    notifyDownloadResult(result, t, onToast);
   };
 
   return (
@@ -147,17 +142,17 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="font-display text-2xl font-bold tracking-tight text-[#17191C] dark:text-[#F0F1F2]">
+          <h2 className="font-display text-2xl font-bold tracking-tight text-theme-text">
             {t.documents.title}
           </h2>
-          <p className="mt-1 text-sm text-[#575C63] dark:text-[#A4ABB5]">{t.documents.subtitle}</p>
+          <p className="mt-1 text-sm text-theme-muted">{t.documents.subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setShowNewFolder((v) => !v)}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3.5 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+            className="cutify-tool-interactive flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-surface px-3.5 py-2 text-xs font-medium text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
           >
             <FolderPlus className="h-3.5 w-3.5" />
             {t.documents.newFolder}
@@ -165,7 +160,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
           <button
             type="button"
             onClick={handleCheckDuplicates}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3.5 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+            className="cutify-tool-interactive flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-surface px-3.5 py-2 text-xs font-medium text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
           >
             <CopyCheck className="h-3.5 w-3.5" />
             {t.documents.findDuplicates}
@@ -173,7 +168,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+            className="cutify-tool-interactive flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent hover:bg-theme-accent-hover active:bg-theme-accent-active"
           >
             <Upload className="h-3.5 w-3.5" />
             {t.common.addFiles}
@@ -191,7 +186,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
             setNewFolderName('');
             setShowNewFolder(false);
           }}
-          className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E4E4E0] bg-white p-3 dark:border-[#24282E] dark:bg-[#16191D]"
+          className="flex flex-wrap items-center gap-2 rounded-2xl border border-theme-border bg-theme-surface p-3 shadow-xs"
         >
           <input
             type="text"
@@ -199,18 +194,18 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
             value={newFolderName}
             onChange={(e) => setNewFolderName(e.target.value)}
             placeholder={t.documents.folderNamePlaceholder}
-            className="flex-1 min-w-[200px] rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-1.5 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+            className="flex-1 min-w-[200px] rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-sm text-theme-text"
           />
           <button
             type="submit"
-            className="rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+            className="rounded-xl bg-theme-accent px-4 py-1.5 text-xs font-medium text-theme-on-accent transition-colors hover:bg-theme-accent-hover"
           >
             {t.common.save}
           </button>
           <button
             type="button"
             onClick={() => setShowNewFolder(false)}
-            className="rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+            className="rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-text transition-colors hover:bg-theme-muted-surface"
           >
             {t.common.cancel}
           </button>
@@ -219,8 +214,8 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
 
       {/* Duplicate Groups Report */}
       {dupResult && dupResult.length > 0 && (
-        <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs dark:border-amber-800 dark:bg-amber-950/40">
-          <div className="flex items-center justify-between font-medium text-amber-950 dark:text-amber-200">
+        <div className="space-y-2 rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-xs text-[var(--color-warning-text)]">
+          <div className="flex items-center justify-between font-medium">
             <span>
               {dupResult.length} {t.documents.duplicatesFound}
             </span>
@@ -229,7 +224,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
             </button>
           </div>
           {dupResult.map((group, idx) => (
-            <p key={idx} className="text-amber-900 dark:text-amber-300">
+            <p key={idx} className="opacity-90">
               {group.map((g) => g.name).join(' · ')} ({formatBytes(group[0].size)})
             </p>
           ))}
@@ -241,10 +236,10 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
         <button
           type="button"
           onClick={() => setSelectedFolder(null)}
-          className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+          className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
             selectedFolder === null
-              ? 'border-white/50 bg-[#2A3038] text-white'
-              : 'border-[#262B32] bg-[#16191D] text-[#A4ABB5]'
+              ? 'border-theme-accent bg-theme-accent text-theme-on-accent shadow-xs'
+              : 'border-theme-border bg-theme-surface text-theme-text hover:border-theme-accent'
           }`}
         >
           {t.documents.rootFolder}
@@ -252,10 +247,10 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
         {folders.map((f) => (
           <div
             key={f.id}
-            className={`flex items-center rounded-lg border text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-within:border-[#C83226] focus-within:bg-[#C83226] focus-within:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+            className={`flex items-center rounded-xl border text-xs font-medium transition-colors ${
               selectedFolder === f.id
-                ? 'border-white/50 bg-[#2A3038] text-white'
-                : 'border-[#262B32] bg-[#16191D] text-[#A4ABB5]'
+                ? 'border-theme-accent bg-theme-accent text-theme-on-accent shadow-xs'
+                : 'border-theme-border bg-theme-surface text-theme-text hover:border-theme-accent'
             }`}
           >
             <button
@@ -281,17 +276,17 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
       {/* Tag Filter Strip */}
       {allTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 flex items-center gap-1 text-xs font-medium text-[#6B717A] dark:text-[#9CA3AF]">
+          <span className="mr-1 flex items-center gap-1 text-xs font-medium text-theme-muted">
             <Tag className="h-3.5 w-3.5" />
             {t.documents.tags}:
           </span>
           <button
             type="button"
             onClick={() => setSelectedTag(null)}
-            className={`whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+            className={`whitespace-nowrap rounded-xl border px-2.5 py-1 text-[11px] font-medium transition-colors ${
               selectedTag === null
-                ? 'border-white/50 bg-[#2A3038] text-white'
-                : 'border-[#262B32] bg-[#16191D] text-[#A4ABB5]'
+                ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                : 'border-theme-border bg-theme-surface text-theme-text hover:border-theme-accent'
             }`}
           >
             {t.documents.allTags}
@@ -301,10 +296,10 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
               key={tag}
               type="button"
               onClick={() => setSelectedTag((prev) => (prev === tag ? null : tag))}
-              className={`whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+              className={`whitespace-nowrap rounded-xl border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 selectedTag === tag
-                  ? 'border-white/50 bg-[#2A3038] text-white'
-                  : 'border-[#262B32] bg-[#16191D] text-[#A4ABB5]'
+                  ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                  : 'border-theme-border bg-theme-surface text-theme-text hover:border-theme-accent'
               }`}
             >
               #{tag}
@@ -315,7 +310,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
 
       {/* Filters, Search & Sort */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#262B32] bg-[#111315] p-1">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-theme-border bg-theme-surface p-1">
           {([
             { id: 'all', label: t.documents.allDocuments },
             { id: 'recent', label: t.documents.recentFiles },
@@ -326,10 +321,10 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
               key={s.id}
               type="button"
               onClick={() => setScope(s.id)}
-              className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                 scope === s.id
-                  ? 'border-white/40 bg-[#262B32] text-white'
-                  : 'border-transparent bg-[#16191D] text-[#A4ABB5]'
+                  ? 'bg-theme-accent text-theme-on-accent shadow-xs'
+                  : 'text-theme-muted hover:bg-theme-soft hover:text-theme-text'
               }`}
             >
               {s.label}
@@ -339,20 +334,20 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B717A]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t.documents.searchPlaceholder}
-              className="w-full rounded-lg border border-[#DCDCD7] bg-white py-2 pl-9 pr-3 text-xs dark:border-[#2E343C] dark:bg-[#16191D] dark:text-[#F0F1F2]"
+              className="w-full rounded-xl border border-theme-border bg-theme-surface py-2 pl-9 pr-3 text-xs text-theme-text"
             />
           </div>
           <select
             aria-label={t.documents.sortBy}
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'name' | 'date' | 'size' | 'recent')}
-            className="rounded-lg border border-[#DCDCD7] bg-white px-2.5 py-2 text-xs dark:border-[#2E343C] dark:bg-[#16191D] dark:text-[#F0F1F2]"
+            className="rounded-xl border border-theme-border bg-theme-surface px-2.5 py-2 text-xs text-theme-text"
           >
             <option value="date">{t.documents.sortDate}</option>
             <option value="recent">{t.documents.sortRecent}</option>
@@ -363,7 +358,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
             type="button"
             onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
             aria-label={t.documents.sortBy}
-            className="rounded-lg border border-[#262B32] bg-[#16191D] px-2.5 py-2 font-mono text-xs text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+            className="rounded-xl border border-theme-border bg-theme-surface px-2.5 py-2 font-mono text-xs text-theme-text transition-colors hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
           >
             {sortDir === 'asc' ? '↑' : '↓'}
           </button>
@@ -372,15 +367,15 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
 
       {/* Documents Table */}
       {visibleDocs.length === 0 ? (
-        <div className="rounded-xl border border-[#262B32] bg-[#16191D] px-6 py-12 text-center text-[#F0F1F2]">
-          <h3 className="font-display text-base font-semibold text-white">{t.documents.emptyTitle}</h3>
-          <p className="mt-1 text-sm text-[#A4ABB5]">{t.documents.emptyDesc}</p>
+        <div className="rounded-2xl border border-dashed border-theme-border-strong bg-theme-surface px-6 py-12 text-center text-theme-text">
+          <h3 className="font-display text-base font-semibold text-theme-text">{t.documents.emptyTitle}</h3>
+          <p className="mt-1 text-sm text-theme-muted">{t.documents.emptyDesc}</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#262B32] bg-[#16191D]">
+        <div className="overflow-x-auto rounded-2xl border border-theme-border bg-theme-surface shadow-xs">
           <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
-              <tr className="border-b border-[#262B32] text-xs font-medium text-[#9CA3AF]">
+              <tr className="border-b border-theme-border text-xs font-medium text-theme-muted">
                 <th className="px-4 py-3">{t.documents.nameCol}</th>
                 <th className="px-4 py-3">{t.documents.typeCol}</th>
                 <th className="px-4 py-3 text-right">{t.documents.sizeCol}</th>
@@ -388,11 +383,11 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                 <th className="px-4 py-3 text-right">{t.documents.actionsCol}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#24282E]">
+            <tbody className="divide-y divide-theme-border/70">
               {visibleDocs.map((doc) => (
                 <tr
                   key={doc.id}
-                  className="group bg-[#16191D] text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:bg-[#C83226] focus-within:bg-[#C83226] active:bg-[#C83226]"
+                  className="group bg-theme-surface text-theme-text transition-colors hover:bg-theme-soft focus-within:bg-theme-soft"
                 >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
@@ -400,15 +395,15 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                         type="button"
                         onClick={() => onToggleFavorite(doc)}
                         aria-label={doc.favorite ? t.common.unfavorite : t.common.favorite}
-                        className="text-[#8E949E] transition-colors duration-[280ms] ease-out hover:text-amber-300 group-hover:text-white/90"
+                        className="text-theme-muted transition-colors hover:text-theme-accent"
                       >
-                        <Star className={`h-4 w-4 ${doc.favorite ? 'fill-amber-400 text-amber-400 group-hover:fill-white group-hover:text-white' : ''}`} />
+                        <Star className={`h-4 w-4 ${doc.favorite ? 'fill-theme-accent text-theme-accent' : ''}`} />
                       </button>
                       <div className="min-w-0">
                         <button
                           type="button"
                           onClick={() => onOpenDocument(doc)}
-                          className="block truncate max-w-[300px] text-left font-medium text-white"
+                          className="block truncate max-w-[300px] text-left font-medium text-theme-text hover:text-theme-accent-text"
                         >
                           {doc.name}
                         </button>
@@ -417,7 +412,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                             {doc.tags.map((tg) => (
                               <span
                                 key={tg}
-                                className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-[#D1D5DB] group-hover:bg-white/20 group-hover:text-white"
+                                className="rounded-md border border-theme-border bg-theme-soft px-1.5 py-0.5 text-[10px] font-medium text-theme-muted"
                               >
                                 #{tg}
                               </span>
@@ -427,13 +422,13 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-xs uppercase text-[#A4ABB5] transition-colors duration-[280ms] ease-out group-hover:text-white/90">
+                  <td className="px-4 py-3 text-xs uppercase text-theme-muted">
                     {doc.kind}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#A4ABB5] transition-colors duration-[280ms] ease-out group-hover:text-white/90">
+                  <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-theme-muted">
                     {formatBytes(doc.size)}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#A4ABB5] transition-colors duration-[280ms] ease-out group-hover:text-white/90">
+                  <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-theme-muted">
                     {formatDate(doc.updatedAt, locale)}
                   </td>
                   <td className="px-4 py-3">
@@ -443,7 +438,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                           aria-label={t.documents.moveToFolder}
                           value={doc.folderId || ''}
                           onChange={(e) => onMoveDocument(doc, e.target.value || null)}
-                          className="mr-1 rounded border border-[#343A43] bg-[#22262C] px-1.5 py-1 text-[11px] text-[#F0F1F2]"
+                          className="mr-1 rounded-lg border border-theme-border bg-theme-soft px-1.5 py-1 text-[11px] text-theme-text"
                         >
                           <option value="">{t.documents.noFolder}</option>
                           {folders.map((f) => (
@@ -460,7 +455,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                           setTaggingDoc(doc);
                           setTagInputValue((doc.tags ?? []).join(', '));
                         }}
-                        className="rounded p-1.5 text-[#A4ABB5] transition-colors duration-[280ms] ease-out hover:bg-white/20 hover:text-white group-hover:text-white/90"
+                        className="rounded-lg p-1.5 text-theme-muted transition-colors hover:bg-theme-accent hover:text-theme-on-accent"
                       >
                         <Tag className="h-3.5 w-3.5" />
                       </button>
@@ -471,7 +466,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                           setRenamingDoc(doc);
                           setRenameValue(doc.name);
                         }}
-                        className="rounded p-1.5 text-[#A4ABB5] transition-colors duration-[280ms] ease-out hover:bg-white/20 hover:text-white group-hover:text-white/90"
+                        className="rounded-lg p-1.5 text-theme-muted transition-colors hover:bg-theme-accent hover:text-theme-on-accent"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
@@ -480,9 +475,14 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                         aria-label={`${t.common.download} ${doc.name}`}
                         onClick={async () => {
                           const b = await getDocumentBlob(doc.id);
-                          if (b) downloadBlob(b, doc.name);
+                          if (!b) {
+                            onToast(t.common.downloadFailed, 'error');
+                            return;
+                          }
+                          const result = await saveFileBlob(b, doc.name);
+                          notifyDownloadResult(result, t, onToast);
                         }}
-                        className="rounded p-1.5 text-[#A4ABB5] transition-colors duration-[280ms] ease-out hover:bg-white/20 hover:text-white group-hover:text-white/90"
+                        className="rounded-lg p-1.5 text-theme-muted transition-colors hover:bg-theme-accent hover:text-theme-on-accent"
                       >
                         <Download className="h-3.5 w-3.5" />
                       </button>
@@ -490,7 +490,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                         type="button"
                         aria-label={`${t.common.share} ${doc.name}`}
                         onClick={() => handleShare(doc)}
-                        className="rounded p-1.5 text-[#A4ABB5] transition-colors duration-[280ms] ease-out hover:bg-white/20 hover:text-white group-hover:text-white/90"
+                        className="rounded-lg p-1.5 text-theme-muted transition-colors hover:bg-theme-accent hover:text-theme-on-accent"
                       >
                         <Share2 className="h-3.5 w-3.5" />
                       </button>
@@ -498,7 +498,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                         type="button"
                         aria-label={`${t.common.delete} ${doc.name}`}
                         onClick={() => setDeletingDoc(doc)}
-                        className="rounded p-1.5 text-[#FF8A80] transition-colors duration-[280ms] ease-out hover:bg-white/20 hover:text-white group-hover:text-white"
+                        className="rounded-lg p-1.5 text-theme-accent-text transition-colors hover:bg-theme-accent hover:text-theme-on-accent"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -514,7 +514,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
       {/* Rename Dialog */}
       {renamingDoc && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-theme-overlay p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
         >
@@ -525,27 +525,27 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
               await onRenameDocument(renamingDoc, renameValue.trim());
               setRenamingDoc(null);
             }}
-            className="w-full max-w-md rounded-xl border border-[#E4E4E0] bg-white p-6 shadow-xl dark:border-[#2C3138] dark:bg-[#181B1F]"
+            className="w-full max-w-md rounded-2xl border border-theme-border bg-theme-surface p-6 shadow-xl"
           >
-            <h3 className="font-display text-lg font-semibold">{t.documents.renameTitle}</h3>
+            <h3 className="font-display text-lg font-semibold text-theme-text">{t.documents.renameTitle}</h3>
             <input
               type="text"
               autoFocus
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
-              className="mt-4 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+              className="mt-4 w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text"
             />
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setRenamingDoc(null)}
-                className="rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                className="rounded-xl border border-theme-border bg-theme-soft px-4 py-2 text-xs font-medium text-theme-text transition-colors hover:bg-theme-muted-surface"
               >
                 {t.common.cancel}
               </button>
               <button
                 type="submit"
-                className="rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                className="rounded-xl bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent transition-colors hover:bg-theme-accent-hover"
               >
                 {t.common.save}
               </button>
@@ -557,7 +557,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
       {/* Edit Tags Dialog */}
       {taggingDoc && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-theme-overlay p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-tags-dialog-title"
@@ -571,12 +571,12 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
               await onUpdateTags(taggingDoc, parseTagInput(tagInputValue));
               setTaggingDoc(null);
             }}
-            className="w-full max-w-md rounded-xl border border-[#E4E4E0] bg-white p-6 shadow-xl dark:border-[#2C3138] dark:bg-[#181B1F]"
+            className="w-full max-w-md rounded-2xl border border-theme-border bg-theme-surface p-6 shadow-xl"
           >
-            <h3 id="edit-tags-dialog-title" className="font-display text-lg font-semibold">
+            <h3 id="edit-tags-dialog-title" className="font-display text-lg font-semibold text-theme-text">
               {t.documents.editTags}
             </h3>
-            <p className="mt-1 truncate text-xs text-[#6B7078] dark:text-[#9CA3AF]">
+            <p className="mt-1 truncate text-xs text-theme-muted">
               {taggingDoc.name}
             </p>
             <input
@@ -585,19 +585,19 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
               value={tagInputValue}
               onChange={(e) => setTagInputValue(e.target.value)}
               placeholder={t.documents.tagPlaceholder}
-              className="mt-4 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+              className="mt-4 w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text"
             />
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setTaggingDoc(null)}
-                className="rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                className="rounded-xl border border-theme-border bg-theme-soft px-4 py-2 text-xs font-medium text-theme-text transition-colors hover:bg-theme-muted-surface"
               >
                 {t.common.cancel}
               </button>
               <button
                 type="submit"
-                className="rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                className="rounded-xl bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent transition-colors hover:bg-theme-accent-hover"
               >
                 {t.common.save}
               </button>

@@ -2,10 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowLeftRight,
   ArrowUp,
   ArrowUpDown,
   Bookmark,
   Contrast,
+  Crop,
   Download,
   FileCode2,
   FilePlus2,
@@ -25,6 +27,7 @@ import {
   RotateCw,
   Scissors,
   Search,
+  SlidersHorizontal,
   Stamp,
   Trash2,
   Unlock,
@@ -59,14 +62,21 @@ import {
   watermarkPdf,
 } from '../utils/pdfTools';
 import {
-  downloadBlob,
   formatBytes,
   generateId,
   parsePageRange,
 } from '../utils/helpers';
+import { notifyDownloadResult, saveFileBlob } from '../utils/download';
 import { getDocumentBlob } from '../utils/storage';
+import { CompressTool } from './CompressTool';
+import { ConvertTool } from './ConvertTool';
+import { ImageEditorTool } from './ImageEditorTool';
+import { PdfRedactCropTool } from './PdfRedactCropTool';
+import { ConversionId } from '../utils/convertEngine';
+import { CompressFocusMode } from '../data/toolsHubCatalog';
 
 const ICON_MAP: Record<string, React.ReactNode> = {
+  ArrowLeftRight: <ArrowLeftRight className="h-5 w-5" />,
   Layers: <Layers className="h-5 w-5" />,
   Scissors: <Scissors className="h-5 w-5" />,
   Trash2: <Trash2 className="h-5 w-5" />,
@@ -88,28 +98,43 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   FolderArchive: <FolderArchive className="h-5 w-5" />,
   Images: <Images className="h-5 w-5" />,
   FileText: <FileText className="h-5 w-5" />,
+  SlidersHorizontal: <SlidersHorizontal className="h-5 w-5" />,
+  Crop: <Crop className="h-5 w-5" />,
 };
 
 interface PdfToolsViewProps {
   t: TranslationStrings;
+  isOnline: boolean;
   layoutMode: 'grid' | 'list';
   onChangeLayoutMode: (m: 'grid' | 'list') => void;
   documents: DocumentItem[];
-  onSaveOutput: (blob: Blob, name: string, kind: 'pdf' | 'zip' | 'text', pageCount?: number, extractedText?: string) => Promise<void>;
+  onSaveOutput: (blob: Blob, name: string, kind: DocumentItem['kind'], pageCount?: number, extractedText?: string) => Promise<void>;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+  initialTool?: PdfToolId | null;
+  initialCompressMode?: CompressFocusMode;
+  initialConversion?: ConversionId;
+  onBackToHub?: () => void;
+  onToolOpen?: (toolId: PdfToolId) => void;
 }
 
 export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
   t,
+  isOnline,
   layoutMode,
   onChangeLayoutMode,
   documents,
   onSaveOutput,
   onToast,
+  initialTool = null,
+  initialCompressMode = 'all',
+  initialConversion = 'pdf-to-docx',
+  onBackToHub,
+  onToolOpen,
 }) => {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<PdfToolCategory>('all');
-  const [activeTool, setActiveTool] = useState<PdfToolId | null>(null);
+  const [activeTool, setActiveTool] = useState<PdfToolId | null>(initialTool);
+  const [compressMode, setCompressMode] = useState<CompressFocusMode>(initialCompressMode);
 
   // Active tool files & state
   const [files, setFiles] = useState<{ name: string; blob: Blob; pageCount?: number }[]>([]);
@@ -129,7 +154,6 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
   const [watermarkOpacity, setWatermarkOpacity] = useState(0.22);
   const [startNumber, setStartNumber] = useState(1);
   const [numPosition, setNumPosition] = useState<'bottom-center' | 'bottom-right' | 'top-right'>('bottom-center');
-  const [compressionLevel, setCompressionLevel] = useState<'low' | 'medium' | 'high'>('medium');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [meta, setMeta] = useState({ title: '', author: '', subject: '', keywords: '' });
@@ -165,10 +189,22 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
 
   const openTool = (id: PdfToolId) => {
     resetToolState();
+    setCompressMode('all');
     setActiveTool(id);
+    onToolOpen?.(id);
+  };
+
+  const handleBack = () => {
+    if (onBackToHub) {
+      onBackToHub();
+      return;
+    }
+    setActiveTool(null);
+    resetToolState();
   };
 
   const filteredTools = PDF_TOOLS.filter((tool) => {
+    if (!isOnline && tool.availability === 'online') return false;
     if (category !== 'all' && tool.category !== category) return false;
     const copy = t.tools.items[tool.id];
     if (!search.trim()) return true;
@@ -321,22 +357,6 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
           setOutputBlob({ blob: out, name: `${baseName}-bookmarked.pdf`, kind: 'pdf', pageCount: count });
           break;
         }
-        case 'compress': {
-          const preset =
-            compressionLevel === 'low'
-              ? { scale: 1.5, quality: 0.85 }
-              : compressionLevel === 'high'
-                ? { scale: 0.9, quality: 0.48 }
-                : { scale: 1.2, quality: 0.68 };
-          const out = await rasterizeOptimizePdf(
-            primaryFile.blob,
-            { ...preset, grayscale: false },
-            (pct) => setProgress(pct)
-          );
-          const count = await getPdfPageCount(out);
-          setOutputBlob({ blob: out, name: `${baseName}-compressed.pdf`, kind: 'pdf', pageCount: count });
-          break;
-        }
         case 'grayscale': {
           const out = await rasterizeOptimizePdf(
             primaryFile.blob,
@@ -463,22 +483,128 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
     const toolInfo = t.tools.items[activeTool];
     const pdfDocs = documents.filter((d) => d.kind === 'pdf');
 
+    if (activeTool === 'compress' || activeTool === 'convert') {
+      const headingTitle =
+        activeTool === 'compress'
+          ? compressMode === 'pdf'
+            ? t.toolsHub.items['pdf-compress'].name
+            : compressMode === 'image'
+              ? t.toolsHub.items['image-compress'].name
+              : t.compressStudio.title
+          : t.convertStudio.title;
+      const headingSubtitle =
+        activeTool === 'compress'
+          ? compressMode === 'pdf'
+            ? t.toolsHub.items['pdf-compress'].desc
+            : compressMode === 'image'
+              ? t.toolsHub.items['image-compress'].desc
+              : t.compressStudio.subtitle
+          : t.convertStudio.subtitle;
+
+      return (
+        <div className="space-y-6">
+          <div className="flex items-center gap-3 border-b border-theme-border pb-4">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="cutify-tool-interactive flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-theme-border bg-theme-surface text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
+              aria-label={onBackToHub ? t.toolsHub.backToHub : t.common.back}
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <div>
+              <h2 className="font-display text-xl font-bold text-theme-text">
+                {headingTitle}
+              </h2>
+              <p className="text-xs text-theme-muted">
+                {headingSubtitle}
+              </p>
+            </div>
+          </div>
+
+          {activeTool === 'compress' ? (
+            <CompressTool
+              key={`compress-${compressMode}`}
+              t={t}
+              documents={documents}
+              initialMode={compressMode}
+              onSaveOutput={onSaveOutput}
+              onToast={onToast}
+            />
+          ) : (
+            <ConvertTool
+              key={`convert-${initialConversion}`}
+              t={t}
+              documents={documents}
+              initialConversion={initialConversion}
+              onSaveOutput={onSaveOutput}
+              onToast={onToast}
+            />
+          )}
+        </div>
+      );
+    }
+
+    if (
+      activeTool === 'image-editor' ||
+      activeTool === 'pdf-redact-crop'
+    ) {
+      return (
+        <div className="space-y-6">
+          <div className="flex items-center gap-3 border-b border-theme-border pb-4">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="cutify-tool-interactive flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-theme-border bg-theme-surface text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
+              aria-label={onBackToHub ? t.toolsHub.backToHub : t.common.back}
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <div>
+              <h2 className="font-display text-xl font-bold text-theme-text">
+                {toolInfo.name}
+              </h2>
+              <p className="text-xs text-theme-muted">{toolInfo.desc}</p>
+            </div>
+          </div>
+
+          {activeTool === 'image-editor' && (
+            <ImageEditorTool
+              t={t}
+              documents={documents}
+              onSaveOutput={onSaveOutput}
+              onToast={onToast}
+            />
+          )}
+
+          {activeTool === 'pdf-redact-crop' && (
+            <PdfRedactCropTool
+              t={t}
+              documents={documents}
+              onSaveOutput={onSaveOutput}
+              onToast={onToast}
+            />
+          )}
+        </div>
+      );
+    }
+
     return (
       <div className="space-y-6">
-        <div className="flex items-center gap-3 border-b border-[#E4E4E0] pb-4 dark:border-[#24282E]">
+        <div className="flex items-center gap-3 border-b border-theme-border pb-4">
           <button
             type="button"
-            onClick={() => setActiveTool(null)}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-3 py-1.5 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+            onClick={handleBack}
+            className="cutify-tool-interactive flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-surface px-3 py-1.5 text-xs font-medium text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            {t.common.back}
+            {onBackToHub ? t.toolsHub.backToHub : t.common.back}
           </button>
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#17191C] dark:text-[#F0F1F2]">
+            <h2 className="font-display text-lg font-semibold text-theme-text">
               {toolInfo.name}
             </h2>
-            <p className="text-xs text-[#575C63] dark:text-[#A4ABB5]">{toolInfo.desc}</p>
+            <p className="text-xs text-theme-muted">{toolInfo.desc}</p>
           </div>
         </div>
 
@@ -503,12 +629,12 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
         />
 
         {/* File Picker Strip */}
-        <div className="rounded-xl border border-[#E4E4E0] bg-white p-5 dark:border-[#24282E] dark:bg-[#16191D]">
+        <div className="rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xs">
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+              className="cutify-tool-interactive flex items-center gap-2 whitespace-nowrap rounded-xl bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy hover:bg-theme-navy-hover"
             >
               <Upload className="h-3.5 w-3.5" />
               {files.length > 0 && (activeTool === 'merge' || activeTool === 'image-to-pdf')
@@ -524,7 +650,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                   if (found) handleUseLibraryDoc(found);
                   e.target.value = '';
                 }}
-                className="rounded-lg border border-[#DCDCD7] bg-white px-3 py-2 text-xs text-[#2A2E33] dark:border-[#343A43] dark:bg-[#1D2126] dark:text-[#E2E5E9]"
+                className="rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-xs text-theme-text"
               >
                 <option value="">{t.tools.useLibraryDoc}</option>
                 {pdfDocs.map((d) => (
@@ -537,12 +663,12 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
           </div>
 
           {files.length > 0 ? (
-            <ul className="mt-4 divide-y divide-[#EFEFEA] rounded-lg border border-[#E4E4E0] dark:divide-[#24282E] dark:border-[#2A2F37]">
+            <ul className="mt-4 divide-y divide-theme-border rounded-xl border border-theme-border bg-theme-soft">
               {files.map((f, idx) => (
                 <li key={`${f.name}-${idx}`} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-[#17191C] dark:text-[#F0F1F2]">{f.name}</p>
-                    <p className="font-mono text-xs tabular-nums text-[#6B717A] dark:text-[#9CA3AF]">
+                    <p className="truncate font-medium text-theme-text">{f.name}</p>
+                    <p className="font-mono text-xs tabular-nums text-theme-muted">
                       {formatBytes(f.blob.size)}
                       {f.pageCount ? ` · ${f.pageCount} ${t.common.pages}` : ''}
                     </p>
@@ -551,7 +677,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     type="button"
                     aria-label={t.common.delete}
                     onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
-                    className="rounded p-1.5 text-[#6B717A] hover:bg-[#F2F2EE] hover:text-[#C83226] dark:hover:bg-[#24282E]"
+                    className="rounded-lg p-1.5 text-theme-muted hover:bg-theme-accent-soft hover:text-theme-accent-text"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -559,17 +685,17 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-xs text-[#6B717A] dark:text-[#9CA3AF]">{t.tools.selectPdfFirst}</p>
+            <p className="mt-3 text-xs text-theme-muted">{t.tools.selectPdfFirst}</p>
           )}
         </div>
 
         {/* Tool-specific controls */}
         {primaryFile && (
-          <div className="space-y-4 rounded-xl border border-[#E4E4E0] bg-white p-5 dark:border-[#24282E] dark:bg-[#16191D]">
+          <div className="space-y-4 rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xs">
             {(activeTool === 'split' || activeTool === 'delete-pages' || activeTool === 'rotate-pages') && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                  <label className="block text-xs font-medium text-theme-muted">
                     {t.tools.params.pageRange} ({t.tools.params.pageRangeHint})
                   </label>
                   <input
@@ -577,18 +703,18 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     value={pageRange}
                     onChange={(e) => setPageRange(e.target.value)}
                     placeholder={activeTool === 'rotate-pages' ? 'All pages (or e.g. 1-2)' : '1-2'}
-                    className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                    className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text"
                   />
                 </div>
                 {activeTool === 'rotate-pages' && (
                   <div>
-                    <label className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                    <label className="block text-xs font-medium text-theme-muted">
                       {t.tools.params.rotationAngle}
                     </label>
                     <select
                       value={rotationAngle}
                       onChange={(e) => setRotationAngle(Number(e.target.value) as 90 | 180 | 270)}
-                      className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                      className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text"
                     >
                       <option value={90}>90° clockwise</option>
                       <option value={180}>180°</option>
@@ -604,9 +730,9 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                 {pageOrder.map((pageNum, idx) => (
                   <div
                     key={`${pageNum}-${idx}`}
-                    className="flex items-center justify-between rounded-lg border border-[#E4E4E0] px-3 py-2 dark:border-[#2A2F37]"
+                    className="flex items-center justify-between rounded-xl border border-theme-border bg-theme-soft px-3 py-2"
                   >
-                    <span className="font-mono text-sm tabular-nums text-[#17191C] dark:text-[#F0F1F2]">
+                    <span className="font-mono text-sm tabular-nums text-theme-text">
                       {t.common.page} {pageNum}
                     </span>
                     <div className="flex items-center gap-1">
@@ -619,7 +745,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                           [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
                           setPageOrder(next);
                         }}
-                        className="rounded p-1.5 hover:bg-[#F2F2EE] disabled:opacity-30 dark:hover:bg-[#24282E]"
+                        className="rounded-lg p-1.5 text-theme-text hover:bg-theme-muted-surface disabled:opacity-30"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
                       </button>
@@ -632,7 +758,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                           [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
                           setPageOrder(next);
                         }}
-                        className="rounded p-1.5 hover:bg-[#F2F2EE] disabled:opacity-30 dark:hover:bg-[#24282E]"
+                        className="rounded-lg p-1.5 text-theme-text hover:bg-theme-muted-surface disabled:opacity-30"
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
                       </button>
@@ -648,18 +774,26 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setSigMode('draw')}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${sigMode === 'draw' ? 'border-white/50 bg-[#2A3038] text-white' : 'border-[#262B32] bg-[#16191D] text-[#A4ABB5]'}`}
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      sigMode === 'draw'
+                        ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                        : 'border-theme-border bg-theme-soft text-theme-text hover:border-theme-accent'
+                    }`}
                   >
                     {t.tools.params.signatureDraw}
                   </button>
                   <button
                     type="button"
                     onClick={() => setSigMode('type')}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${sigMode === 'type' ? 'border-white/50 bg-[#2A3038] text-white' : 'border-[#262B32] bg-[#16191D] text-[#A4ABB5]'}`}
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      sigMode === 'type'
+                        ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                        : 'border-theme-border bg-theme-soft text-theme-text hover:border-theme-accent'
+                    }`}
                   >
                     {t.tools.params.signatureType}
                   </button>
-                  <label className="ml-auto flex items-center gap-2 text-xs text-[#4B5057] dark:text-[#B5BBC4]">
+                  <label className="ml-auto flex items-center gap-2 text-xs text-theme-muted">
                     <span>{t.tools.params.signaturePage}</span>
                     <input
                       type="number"
@@ -667,7 +801,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                       max={primaryFile.pageCount ?? 999}
                       value={sigPage}
                       onChange={(e) => setSigPage(Math.max(1, Number(e.target.value)))}
-                      className="w-16 rounded border border-[#DCDCD7] bg-[#F7F7F5] px-2 py-1 text-xs font-mono tabular-nums dark:border-[#323840] dark:bg-[#111315]"
+                      className="w-16 rounded-lg border border-theme-border bg-theme-soft px-2 py-1 font-mono text-xs tabular-nums text-theme-text"
                     />
                   </label>
                 </div>
@@ -681,12 +815,12 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                       onPointerMove={moveSigDraw}
                       onPointerUp={endSigDraw}
                       onPointerLeave={endSigDraw}
-                      className="w-full max-w-[480px] rounded-lg border border-[#DCDCD7] bg-white touch-none"
+                      className="w-full max-w-[480px] rounded-xl border border-theme-border bg-white touch-none"
                     />
                     <button
                       type="button"
                       onClick={clearSig}
-                      className="mt-2 text-xs font-medium text-[#C83226] hover:underline"
+                      className="mt-2 text-xs font-semibold text-theme-accent-text hover:underline"
                     >
                       {t.tools.params.signatureClear}
                     </button>
@@ -697,7 +831,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     value={sigText}
                     onChange={(e) => setSigText(e.target.value)}
                     placeholder="Your Name"
-                    className="w-full max-w-md rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 font-serif text-xl italic dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                    className="w-full max-w-md rounded-xl border border-theme-border bg-theme-soft px-3 py-2 font-serif text-xl italic text-theme-text"
                   />
                 )}
               </div>
@@ -706,20 +840,20 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
             {activeTool === 'watermark' && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                  <label className="block text-xs font-medium text-theme-muted">
                     {t.tools.params.watermarkText}
                   </label>
                   <input
                     type="text"
                     value={watermarkText}
                     onChange={(e) => setWatermarkText(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                    className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text"
                   />
                 </div>
                 <div>
-                  <div className="flex justify-between text-xs text-[#4B5057] dark:text-[#B5BBC4]">
+                  <div className="flex justify-between text-xs text-theme-muted">
                     <span>{t.tools.params.watermarkOpacity}</span>
-                    <span className="font-mono tabular-nums">{Math.round(watermarkOpacity * 100)}%</span>
+                    <span className="font-mono font-semibold tabular-nums text-theme-accent-text">{Math.round(watermarkOpacity * 100)}%</span>
                   </div>
                   <input
                     type="range"
@@ -728,7 +862,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     step={0.02}
                     value={watermarkOpacity}
                     onChange={(e) => setWatermarkOpacity(Number(e.target.value))}
-                    className="mt-3 w-full accent-[#C83226]"
+                    className="mt-3 w-full accent-theme-accent"
                   />
                 </div>
               </div>
@@ -737,7 +871,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
             {activeTool === 'page-numbers' && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                  <label className="block text-xs font-medium text-theme-muted">
                     {t.tools.params.startNumber}
                   </label>
                   <input
@@ -745,17 +879,17 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     min={1}
                     value={startNumber}
                     onChange={(e) => setStartNumber(Math.max(1, Number(e.target.value)))}
-                    className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 font-mono text-sm tabular-nums dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                    className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 font-mono text-sm tabular-nums text-theme-text"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                  <label className="block text-xs font-medium text-theme-muted">
                     {t.tools.params.position}
                   </label>
                   <select
                     value={numPosition}
                     onChange={(e) => setNumPosition(e.target.value as any)}
-                    className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                    className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text"
                   >
                     <option value="bottom-center">Bottom center</option>
                     <option value="bottom-right">Bottom right</option>
@@ -773,7 +907,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     placeholder={t.tools.params.bookmarkTitle}
                     value={newBmTitle}
                     onChange={(e) => setNewBmTitle(e.target.value)}
-                    className="flex-1 min-w-[180px] rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                    className="flex-1 min-w-[180px] rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text"
                   />
                   <input
                     type="number"
@@ -781,7 +915,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     max={primaryFile.pageCount ?? 999}
                     value={newBmPage}
                     onChange={(e) => setNewBmPage(Math.max(1, Number(e.target.value)))}
-                    className="w-20 rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 font-mono text-sm tabular-nums dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                    className="w-20 rounded-xl border border-theme-border bg-theme-soft px-3 py-2 font-mono text-sm tabular-nums text-theme-text"
                   />
                   <button
                     type="button"
@@ -793,20 +927,20 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                       ]);
                       setNewBmTitle('');
                     }}
-                    className="rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                    className="rounded-xl bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy transition-colors hover:bg-theme-navy-hover"
                   >
                     {t.tools.params.addBookmark}
                   </button>
                 </div>
                 {bookmarks.length > 0 && (
-                  <ul className="divide-y divide-[#EFEFEA] rounded-lg border border-[#E4E4E0] dark:divide-[#24282E] dark:border-[#2A2F37]">
+                  <ul className="divide-y divide-theme-border rounded-xl border border-theme-border bg-theme-soft">
                     {bookmarks.map((b) => (
-                      <li key={b.id} className="flex items-center justify-between px-3 py-2 text-sm">
-                        <span>{b.title} — <span className="font-mono text-xs tabular-nums">{t.common.page} {b.pageNumber}</span></span>
+                      <li key={b.id} className="flex items-center justify-between px-3 py-2 text-sm text-theme-text">
+                        <span>{b.title} — <span className="font-mono text-xs tabular-nums text-theme-muted">{t.common.page} {b.pageNumber}</span></span>
                         <button
                           type="button"
                           onClick={() => setBookmarks((prev) => prev.filter((x) => x.id !== b.id))}
-                          className="text-xs text-[#C83226]"
+                          className="text-xs font-semibold text-theme-accent-text hover:underline"
                         >
                           {t.common.delete}
                         </button>
@@ -817,48 +951,24 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
               </div>
             )}
 
-            {activeTool === 'compress' && (
-              <div>
-                <label className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
-                  {t.tools.params.compressionLevel}
-                </label>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {(['low', 'medium', 'high'] as const).map((lvl) => (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => setCompressionLevel(lvl)}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
-                        compressionLevel === lvl
-                          ? 'border-white/50 bg-[#2A3038] text-white'
-                          : 'border-[#262B32] bg-[#16191D] text-[#A4ABB5]'
-                      }`}
-                    >
-                      {t.tools.params[lvl]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {activeTool === 'compare' && (
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => secondInputRef.current?.click()}
-                  className="rounded-lg border border-[#262B32] bg-[#16191D] px-4 py-2 text-xs font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white"
+                  className="cutify-tool-interactive rounded-xl bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy hover:bg-theme-navy-hover"
                 >
                   {t.tools.params.compareSecondPdf}
                 </button>
                 {secondFile && (
-                  <span className="text-xs text-[#4B5057] dark:text-[#B5BBC4]">{secondFile.name}</span>
+                  <span className="text-xs text-theme-muted">{secondFile.name}</span>
                 )}
               </div>
             )}
 
             {(activeTool === 'protect' || activeTool === 'unlock') && (
               <div className="space-y-3">
-                <p className="text-xs text-[#575C63] dark:text-[#A4ABB5]">
+                <p className="text-xs text-theme-muted">
                   {activeTool === 'protect' ? t.tools.params.vaultNotice : t.tools.params.unlockNotice}
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -867,7 +977,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     placeholder={t.tools.params.password}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                    className="rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text"
                   />
                   {activeTool === 'protect' && (
                     <input
@@ -875,7 +985,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                       placeholder={t.tools.params.confirmPassword}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                      className="rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text"
                     />
                   )}
                 </div>
@@ -886,14 +996,14 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
               <div className="grid gap-3 sm:grid-cols-2">
                 {(['title', 'author', 'subject', 'keywords'] as const).map((field) => (
                   <div key={field}>
-                    <label className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                    <label className="block text-xs font-medium text-theme-muted">
                       {t.tools.params[field]}
                     </label>
                     <input
                       type="text"
                       value={meta[field]}
                       onChange={(e) => setMeta((m) => ({ ...m, [field]: e.target.value }))}
-                      className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                      className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text"
                     />
                   </div>
                 ))}
@@ -903,22 +1013,22 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
             {activeTool === 'pdf-to-image' && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#4B5057] dark:text-[#B5BBC4]">
+                  <label className="block text-xs font-medium text-theme-muted">
                     {t.tools.params.imageFormat}
                   </label>
                   <select
                     value={imageFormat}
                     onChange={(e) => setImageFormat(e.target.value as 'png' | 'jpeg')}
-                    className="mt-1 w-full rounded-lg border border-[#DCDCD7] bg-[#F7F7F5] px-3 py-2 text-sm dark:border-[#323840] dark:bg-[#111315] dark:text-[#F0F1F2]"
+                    className="mt-1 w-full rounded-xl border border-theme-border bg-theme-soft px-3 py-2 text-sm text-theme-text"
                   >
                     <option value="png">PNG</option>
                     <option value="jpeg">JPG</option>
                   </select>
                 </div>
                 <div>
-                  <div className="flex justify-between text-xs text-[#4B5057] dark:text-[#B5BBC4]">
+                  <div className="flex justify-between text-xs text-theme-muted">
                     <span>{t.tools.params.dpiScale}</span>
-                    <span className="font-mono tabular-nums">{dpiScale.toFixed(1)}×</span>
+                    <span className="font-mono font-semibold tabular-nums text-theme-accent-text">{dpiScale.toFixed(1)}×</span>
                   </div>
                   <input
                     type="range"
@@ -927,7 +1037,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                     step={0.1}
                     value={dpiScale}
                     onChange={(e) => setDpiScale(Number(e.target.value))}
-                    className="mt-3 w-full accent-[#C83226]"
+                    className="mt-3 w-full accent-theme-accent"
                   />
                 </div>
               </div>
@@ -938,7 +1048,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                 type="button"
                 disabled={busy}
                 onClick={handleRun}
-                className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-[#262B32] bg-[#16191D] px-5 py-2.5 text-sm font-medium text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white disabled:opacity-50"
+                className="cutify-tool-interactive flex items-center gap-2 whitespace-nowrap rounded-xl bg-theme-accent px-5 py-2.5 text-sm font-medium text-theme-on-accent hover:bg-theme-accent-hover active:bg-theme-accent-active disabled:bg-theme-disabled disabled:text-theme-disabled-text"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 {busy && progress !== null ? `${t.common.processing} ${progress}%` : t.tools.runTool}
@@ -949,12 +1059,12 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
 
         {/* Output Card */}
         {outputBlob && (
-          <div className="flex flex-col gap-3 rounded-xl border border-emerald-300 bg-emerald-50/70 p-5 dark:border-emerald-800/70 dark:bg-emerald-950/30 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-2xl border border-[var(--color-success-border)] bg-[var(--color-success-bg)] p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="font-display text-sm font-semibold text-emerald-950 dark:text-emerald-200">
+              <h3 className="font-display text-sm font-semibold text-[var(--color-success-text)]">
                 {t.tools.processingDone}
               </h3>
-              <p className="mt-0.5 font-mono text-xs tabular-nums text-emerald-800 dark:text-emerald-300">
+              <p className="mt-0.5 font-mono text-xs tabular-nums text-[var(--color-success-text)] opacity-90">
                 {outputBlob.name} · {formatBytes(outputBlob.blob.size)}
               </p>
             </div>
@@ -971,14 +1081,17 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                   );
                   onToast(t.common.savedToLibrary, 'success');
                 }}
-                className="whitespace-nowrap rounded-lg border border-emerald-400 bg-white px-4 py-2 text-xs font-medium text-emerald-900 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-[#16191D] dark:text-emerald-200"
+                className="whitespace-nowrap rounded-xl bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy transition-colors hover:bg-theme-navy-hover"
               >
                 {t.scanner.saveToLibrary}
               </button>
               <button
                 type="button"
-                onClick={() => downloadBlob(outputBlob.blob, outputBlob.name)}
-                className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800"
+                onClick={async () => {
+                  const result = await saveFileBlob(outputBlob.blob, outputBlob.name);
+                  notifyDownloadResult(result, t, onToast);
+                }}
+                className="flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent transition-colors hover:bg-theme-accent-hover"
               >
                 <Download className="h-3.5 w-3.5" />
                 {t.common.download}
@@ -989,16 +1102,16 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
 
         {/* Extracted Text Result */}
         {extractedText && (
-          <div className="rounded-xl border border-[#E4E4E0] bg-white p-4 dark:border-[#24282E] dark:bg-[#16191D]">
+          <div className="rounded-2xl border border-theme-border bg-theme-surface p-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm font-semibold">{t.tools.params.extractedText}</h3>
+              <h3 className="font-display text-sm font-semibold text-theme-text">{t.tools.params.extractedText}</h3>
               <button
                 type="button"
                 onClick={() => {
                   navigator.clipboard?.writeText(extractedText);
                   onToast(t.common.copied, 'success');
                 }}
-                className="text-xs font-medium text-[#C83226] hover:underline"
+                className="text-xs font-semibold text-theme-accent-text hover:underline"
               >
                 {t.common.copy}
               </button>
@@ -1007,7 +1120,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
               readOnly
               rows={10}
               value={extractedText}
-              className="mt-2 w-full rounded-lg border border-[#E4E4E0] bg-[#F7F7F5] p-3 font-mono text-xs dark:border-[#2E343C] dark:bg-[#111315] dark:text-[#E2E5E9]"
+              className="mt-2 w-full rounded-xl border border-theme-border bg-theme-soft p-3 font-mono text-xs text-theme-text"
             />
           </div>
         )}
@@ -1018,15 +1131,18 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
             {extractedImages.map((img) => (
               <div
                 key={img.name}
-                className="rounded-lg border border-[#E4E4E0] bg-white p-2 dark:border-[#24282E] dark:bg-[#16191D]"
+                className="rounded-xl border border-theme-border bg-theme-surface p-2 shadow-xs"
               >
-                <img src={img.dataUrl} alt={img.name} className="aspect-[3/4] w-full rounded object-cover" />
+                <img src={img.dataUrl} alt={img.name} className="aspect-[3/4] w-full rounded-lg object-cover" />
                 <div className="mt-2 flex items-center justify-between text-xs">
-                  <span className="truncate font-mono">{img.name}</span>
+                  <span className="truncate font-mono text-theme-muted">{img.name}</span>
                   <button
                     type="button"
-                    onClick={() => downloadBlob(img.blob, img.name)}
-                    className="text-[#C83226] hover:underline"
+                    onClick={async () => {
+                      const result = await saveFileBlob(img.blob, img.name);
+                      notifyDownloadResult(result, t, onToast);
+                    }}
+                    className="font-semibold text-theme-accent-text hover:underline"
                   >
                     {t.common.download}
                   </button>
@@ -1038,14 +1154,14 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
 
         {/* Compare PDF Diff Output */}
         {compareResult && (
-          <div className="space-y-4 rounded-xl border border-[#E4E4E0] bg-white p-5 dark:border-[#24282E] dark:bg-[#16191D]">
-            <h3 className="font-display text-sm font-semibold">{t.tools.params.diffSummary}</h3>
-            <p className="font-mono text-xs tabular-nums text-[#575C63] dark:text-[#A4ABB5]">
+          <div className="space-y-4 rounded-2xl border border-theme-border bg-theme-surface p-5 shadow-xs">
+            <h3 className="font-display text-sm font-semibold text-theme-text">{t.tools.params.diffSummary}</h3>
+            <p className="font-mono text-xs tabular-nums text-theme-muted">
               A: {compareResult.pagesA}p · B: {compareResult.pagesB}p · +{compareResult.addedCount} / -{compareResult.removedCount} lines
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
-              <img src={compareResult.previewA} alt="PDF A page 1" className="w-full rounded border border-[#E4E4E0] dark:border-[#2A2F37]" />
-              <img src={compareResult.previewB} alt="PDF B page 1" className="w-full rounded border border-[#E4E4E0] dark:border-[#2A2F37]" />
+              <img src={compareResult.previewA} alt="PDF A page 1" className="w-full rounded-xl border border-theme-border" />
+              <img src={compareResult.previewB} alt="PDF B page 1" className="w-full rounded-xl border border-theme-border" />
             </div>
           </div>
         )}
@@ -1057,25 +1173,64 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-2xl font-bold tracking-tight text-[#17191C] dark:text-[#F0F1F2]">
+        <h2 className="font-display text-2xl font-bold tracking-tight text-theme-text">
           {t.tools.title}
         </h2>
-        <p className="mt-1 text-sm text-[#575C63] dark:text-[#A4ABB5]">{t.tools.subtitle}</p>
+        <p className="mt-1 text-sm text-theme-muted">{t.tools.subtitle}</p>
+      </div>
+
+      {/* Featured Compress & Convert Quick-Launch Strip */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => openTool('compress')}
+          className="cutify-tool-interactive group flex items-center gap-4 rounded-2xl border border-theme-border bg-theme-surface p-4 text-left text-theme-text shadow-xs hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-theme-accent text-theme-on-accent transition-colors group-hover:bg-white/20">
+            <Minimize2 className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-display text-base font-semibold text-theme-text group-hover:text-white">
+              {t.compressStudio.title}
+            </p>
+            <p className="mt-0.5 text-xs leading-snug text-theme-muted group-hover:text-white/90">
+              {t.compressStudio.subtitle}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openTool('convert')}
+          className="cutify-tool-interactive group flex items-center gap-4 rounded-2xl border border-theme-border bg-theme-surface p-4 text-left text-theme-text shadow-xs hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-theme-accent text-theme-on-accent transition-colors group-hover:bg-white/20">
+            <ArrowLeftRight className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-display text-base font-semibold text-theme-text group-hover:text-white">
+              {t.convertStudio.title}
+            </p>
+            <p className="mt-0.5 text-xs leading-snug text-theme-muted group-hover:text-white/90">
+              {t.convertStudio.subtitle}
+            </p>
+          </div>
+        </button>
       </div>
 
       {/* Filter & Search Toolbar */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#262B32] bg-[#111315] p-1">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-theme-border bg-theme-surface p-1">
           {(['all', 'editing', 'optimization', 'security', 'conversion'] as PdfToolCategory[]).map(
             (cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategory(cat)}
-                className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-xs font-medium transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] hover:text-white focus-visible:border-[#C83226] focus-visible:bg-[#C83226] focus-visible:text-white active:border-[#C83226] active:bg-[#C83226] active:text-white ${
+                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                   category === cat
-                    ? 'border-white/40 bg-[#262B32] text-white'
-                    : 'border-transparent bg-[#16191D] text-[#A4ABB5]'
+                    ? 'bg-theme-accent text-theme-on-accent shadow-xs'
+                    : 'text-theme-muted hover:bg-theme-soft hover:text-theme-text'
                 }`}
               >
                 {t.tools.categories[cat]}
@@ -1086,21 +1241,25 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
 
         <div className="flex items-center gap-2">
           <div className="relative flex-1 lg:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B717A]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t.tools.searchPlaceholder}
-              className="w-full rounded-lg border border-[#DCDCD7] bg-white py-2 pl-9 pr-3 text-sm text-[#17191C] placeholder:text-[#8E949E] dark:border-[#2E343C] dark:bg-[#16191D] dark:text-[#F0F1F2]"
+              className="w-full rounded-xl border border-theme-border bg-theme-surface py-2 pl-9 pr-3 text-sm text-theme-text"
             />
           </div>
-          <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-[#262B32] bg-[#111315] p-0.5">
+          <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-theme-border bg-theme-surface p-0.5">
             <button
               type="button"
               aria-label={t.common.grid}
               onClick={() => onChangeLayoutMode('grid')}
-              className={`rounded-md p-1.5 transition-colors duration-[280ms] ease-out hover:bg-[#C83226] hover:text-white focus-visible:bg-[#C83226] focus-visible:text-white active:bg-[#C83226] active:text-white ${layoutMode === 'grid' ? 'bg-[#262B32] text-white' : 'bg-[#16191D] text-[#A4ABB5]'}`}
+              className={`rounded-lg p-1.5 transition-colors ${
+                layoutMode === 'grid'
+                  ? 'bg-theme-accent text-theme-on-accent'
+                  : 'text-theme-muted hover:bg-theme-soft hover:text-theme-text'
+              }`}
             >
               <LayoutGrid className="h-4 w-4" />
             </button>
@@ -1108,7 +1267,11 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
               type="button"
               aria-label={t.common.list}
               onClick={() => onChangeLayoutMode('list')}
-              className={`rounded-md p-1.5 transition-colors duration-[280ms] ease-out hover:bg-[#C83226] hover:text-white focus-visible:bg-[#C83226] focus-visible:text-white active:bg-[#C83226] active:text-white ${layoutMode === 'list' ? 'bg-[#262B32] text-white' : 'bg-[#16191D] text-[#A4ABB5]'}`}
+              className={`rounded-lg p-1.5 transition-colors ${
+                layoutMode === 'list'
+                  ? 'bg-theme-accent text-theme-on-accent'
+                  : 'text-theme-muted hover:bg-theme-soft hover:text-theme-text'
+              }`}
             >
               <List className="h-4 w-4" />
             </button>
@@ -1117,7 +1280,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
       </div>
 
       {filteredTools.length === 0 ? (
-        <p className="py-10 text-center text-sm text-[#6B717A] dark:text-[#9CA3AF]">{t.common.noResults}</p>
+        <p className="py-10 text-center text-sm text-theme-muted">{t.common.noResults}</p>
       ) : layoutMode === 'grid' ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredTools.map((tool) => {
@@ -1127,20 +1290,20 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                 key={tool.id}
                 type="button"
                 onClick={() => openTool(tool.id)}
-                className="group flex h-full flex-col justify-between rounded-xl border border-[#262B32] bg-[#16191D] p-5 text-left text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:border-[#C83226] hover:bg-[#C83226] focus-visible:border-[#C83226] focus-visible:bg-[#C83226] active:border-[#C83226] active:bg-[#C83226]"
+                className="cutify-tool-interactive group flex h-full flex-col justify-between rounded-2xl border border-theme-border bg-theme-surface p-5 text-left text-theme-text shadow-xs hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:border-theme-accent focus-visible:bg-theme-accent focus-visible:text-theme-on-accent active:border-theme-accent active:bg-theme-accent active:text-theme-on-accent"
               >
                 <div>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#22262C] text-[#F0F1F2] transition-colors duration-[280ms] ease-out group-hover:bg-white/15 group-hover:text-white group-focus-visible:bg-white/15 group-focus-visible:text-white group-active:bg-white/15 group-active:text-white">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-theme-soft text-theme-text transition-colors duration-200 group-hover:bg-white/20 group-hover:text-white group-focus-visible:bg-white/20 group-focus-visible:text-white group-active:bg-white/20 group-active:text-white">
                     {ICON_MAP[tool.icon]}
                   </div>
-                  <h3 className="mt-3.5 font-display text-[15px] font-semibold text-white">
+                  <h3 className="mt-3.5 font-display text-[15px] font-semibold text-theme-text transition-colors duration-200 group-hover:text-white group-focus-visible:text-white group-active:text-white">
                     {copy.name}
                   </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[#A4ABB5] transition-colors duration-[280ms] ease-out group-hover:text-white/90 group-focus-visible:text-white/90 group-active:text-white/90">
+                  <p className="mt-1 text-xs leading-relaxed text-theme-muted transition-colors duration-200 group-hover:text-white/90 group-focus-visible:text-white/90 group-active:text-white/90">
                     {copy.desc}
                   </p>
                 </div>
-                <span className="mt-4 text-[11px] font-medium text-[#FF8A80] transition-colors duration-[280ms] ease-out group-hover:text-white group-focus-visible:text-white group-active:text-white">
+                <span className="mt-4 text-[11px] font-semibold text-theme-accent-text transition-colors duration-200 group-hover:text-white group-focus-visible:text-white group-active:text-white">
                   {t.tools.categories[tool.category].replace(/\s*\(\d+\)/, '')}
                 </span>
               </button>
@@ -1148,7 +1311,7 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
           })}
         </div>
       ) : (
-        <div className="divide-y divide-[#262B32] overflow-hidden rounded-xl border border-[#262B32] bg-[#16191D]">
+        <div className="divide-y divide-theme-border/70 overflow-hidden rounded-2xl border border-theme-border bg-theme-surface shadow-xs">
           {filteredTools.map((tool) => {
             const copy = t.tools.items[tool.id];
             return (
@@ -1156,20 +1319,20 @@ export const PdfToolsView: React.FC<PdfToolsViewProps> = ({
                 key={tool.id}
                 type="button"
                 onClick={() => openTool(tool.id)}
-                className="group flex w-full items-center gap-4 bg-[#16191D] px-4 py-3.5 text-left text-[#F0F1F2] transition-colors duration-[280ms] ease-out hover:bg-[#C83226] focus-visible:bg-[#C83226] active:bg-[#C83226]"
+                className="group flex w-full items-center gap-4 bg-theme-surface px-4 py-3.5 text-left text-theme-text transition-colors hover:bg-theme-accent hover:text-theme-on-accent focus-visible:bg-theme-accent focus-visible:text-theme-on-accent active:bg-theme-accent active:text-theme-on-accent"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#22262C] text-[#F0F1F2] transition-colors duration-[280ms] ease-out group-hover:bg-white/15 group-hover:text-white group-focus-visible:bg-white/15 group-focus-visible:text-white group-active:bg-white/15 group-active:text-white">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-theme-soft text-theme-text transition-colors duration-200 group-hover:bg-white/20 group-hover:text-white group-focus-visible:bg-white/20 group-focus-visible:text-white group-active:bg-white/20 group-active:text-white">
                   {ICON_MAP[tool.icon]}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-display text-sm font-semibold text-white">
+                  <p className="font-display text-sm font-semibold text-theme-text transition-colors duration-200 group-hover:text-white group-focus-visible:text-white group-active:text-white">
                     {copy.name}
                   </p>
-                  <p className="truncate text-xs text-[#A4ABB5] transition-colors duration-[280ms] ease-out group-hover:text-white/90 group-focus-visible:text-white/90 group-active:text-white/90">
+                  <p className="truncate text-xs text-theme-muted transition-colors duration-200 group-hover:text-white/90 group-focus-visible:text-white/90 group-active:text-white/90">
                     {copy.desc}
                   </p>
                 </div>
-                <span className="hidden whitespace-nowrap text-xs font-medium text-[#FF8A80] transition-colors duration-[280ms] ease-out group-hover:text-white group-focus-visible:text-white group-active:text-white sm:inline">
+                <span className="hidden whitespace-nowrap text-xs font-semibold text-theme-accent-text transition-colors duration-200 group-hover:text-white group-focus-visible:text-white group-active:text-white sm:inline">
                   {t.tools.categories[tool.category].replace(/\s*\(\d+\)/, '')}
                 </span>
               </button>
