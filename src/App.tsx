@@ -62,6 +62,7 @@ import {
   CutifyHistoryState,
   handleHardwareBackAction,
   resolveViewerDocForPopState,
+  shouldDeferDirtyPopState,
 } from './utils/navigation';
 import { subscribeToOpenWithFiles } from './utils/openWith';
 import { isPhase1Viewable, resolveFileType } from './utils/fileTypes';
@@ -154,6 +155,8 @@ export default function App() {
   const viewerDirtyRef = useRef<boolean>(false);
   const popStateSeqRef = useRef<number>(0);
   const didRestoreInitialDocRef = useRef<boolean>(false);
+  const lastNavStateRef = useRef<CutifyHistoryState>(initialNav);
+  const suppressDirtyPopGuardRef = useRef(false);
 
   useEffect(() => {
     documentsRef.current = documents;
@@ -293,6 +296,7 @@ export default function App() {
         docId: next.docId ?? null,
         idx: nextIdx,
       };
+      lastNavStateRef.current = payload;
       try {
         window.history.pushState(payload, '', window.location.href);
       } catch {
@@ -316,6 +320,7 @@ export default function App() {
           idx: 0,
         };
         window.history.replaceState(fallbackState, '', window.location.href);
+        lastNavStateRef.current = fallbackState;
       } catch {
         // ignore
       }
@@ -519,14 +524,42 @@ export default function App() {
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
       const state = event.state as CutifyHistoryState | null;
+
+      // A Back/Forward event has already moved the browser stack. If the spreadsheet
+      // is dirty, immediately move forward to the previous entry and wait for the
+      // user's choice. Confirming discard then performs the original Back action.
+      if (suppressDirtyPopGuardRef.current) {
+        suppressDirtyPopGuardRef.current = false;
+      } else if (shouldDeferDirtyPopState(activeViewRef.current, viewerDirtyRef.current)) {
+        const currentState = lastNavStateRef.current;
+        setPendingDiscardAction(() => () => {
+          viewerDirtyRef.current = false;
+          window.history.back();
+        });
+        if (currentState) {
+          suppressDirtyPopGuardRef.current = true;
+          window.history.forward();
+        }
+        return;
+      }
+
       if (!state || typeof state.view !== 'string') {
         historyIdxRef.current = 0;
+        const fallbackState: CutifyHistoryState = {
+          view: 'home',
+          toolLaunch: null,
+          scannerKind: 'document',
+          docId: null,
+          idx: 0,
+        };
+        lastNavStateRef.current = fallbackState;
         setActiveView('home');
         setActiveToolLaunch(null);
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
         return;
       }
 
+      lastNavStateRef.current = state;
       historyIdxRef.current = typeof state.idx === 'number' ? state.idx : 0;
       setActiveView(state.view);
 
