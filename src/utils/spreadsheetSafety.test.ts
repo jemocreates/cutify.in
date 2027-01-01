@@ -54,6 +54,8 @@ describe('formula injection defense', () => {
     assert.equal(isFormulaInjectionRisk('@SUM(1+1)'), true);
     assert.equal(isFormulaInjectionRisk('\t=1+1'), true);
     assert.equal(isFormulaInjectionRisk('\r=1+1'), true);
+    assert.equal(isFormulaInjectionRisk('\u000b=1+1'), true);
+    assert.equal(isFormulaInjectionRisk('\uFEFF=1+1'), true);
 
     // Safe student values
     assert.equal(isFormulaInjectionRisk('-42'), false);
