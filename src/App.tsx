@@ -225,9 +225,19 @@ export default function App() {
         didRestoreInitialDocRef.current = true;
         const docMatch = docs.find((d) => d.id === initialNav.docId);
         if (docMatch) {
-          setViewerDoc(docMatch);
+          const restoreSeq = ++popStateSeqRef.current;
           const blob = await getDocumentBlob(docMatch.id);
-          if (blob) setViewerBlob(blob);
+          // Do not let a slow initial restore overwrite a newer Back/Forward
+          // destination or a file opened by the user after the app mounted.
+          if (
+            blob &&
+            restoreSeq === popStateSeqRef.current &&
+            lastNavStateRef.current.view === 'viewer' &&
+            lastNavStateRef.current.docId === docMatch.id
+          ) {
+            setViewerDoc(docMatch);
+            setViewerBlob(blob);
+          }
         }
       }
     } catch (err) {
