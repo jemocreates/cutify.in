@@ -6,8 +6,15 @@ import {
   CutifyHistoryState,
   handleHardwareBackAction,
   resolveViewerDocForPopState,
+  shouldDeferDirtyPopState,
 } from './navigation';
 import type { DocumentItem } from '../types';
+
+test('dirty spreadsheet defers browser Back/Forward until the user confirms discard', () => {
+  assert.equal(shouldDeferDirtyPopState('viewer', true), true);
+  assert.equal(shouldDeferDirtyPopState('viewer', false), false);
+  assert.equal(shouldDeferDirtyPopState('documents', true), false);
+});
 
 test('defines valid initial history state structure', () => {
   const defaultState: CutifyHistoryState = {
