@@ -15,7 +15,6 @@ import {
 import { DocumentItem } from '../types';
 import { TranslationStrings } from '../i18n/translations';
 import {
-  COMPRESS_PRESET_TARGETS,
   CompressFormat,
   CompressQualityPreset,
   CompressResult,
@@ -72,8 +71,7 @@ export const CompressTool: React.FC<CompressToolProps> = ({
   const [dragging, setDragging] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [targetMode, setTargetMode] = useState<'none' | 'preset' | 'custom'>('none');
-  const [selectedPresetBytes, setSelectedPresetBytes] = useState<number>(500 * 1024);
+  const [targetMode, setTargetMode] = useState<'none' | 'custom'>('none');
   const [customValue, setCustomValue] = useState<string>('300');
   const [customUnit, setCustomUnit] = useState<'KB' | 'MB'>('KB');
 
@@ -215,11 +213,7 @@ export const CompressTool: React.FC<CompressToolProps> = ({
   };
 
   const activeTargetBytes =
-    targetMode === 'preset'
-      ? selectedPresetBytes
-      : targetMode === 'custom'
-        ? parseTargetBytes(Number(customValue), customUnit)
-        : null;
+    targetMode === 'custom' ? parseTargetBytes(Number(customValue), customUnit) : null;
 
   const handleCompress = async () => {
     if (!source) return;
@@ -420,26 +414,6 @@ export const CompressTool: React.FC<CompressToolProps> = ({
               >
                 {cs.noTarget}
               </button>
-              {COMPRESS_PRESET_TARGETS.map((p) => {
-                const active = targetMode === 'preset' && selectedPresetBytes === p.bytes;
-                return (
-                  <button
-                    key={p.label}
-                    type="button"
-                    onClick={() => {
-                      setTargetMode('preset');
-                      setSelectedPresetBytes(p.bytes);
-                    }}
-                    className={`cutify-tool-interactive rounded-xl border px-3 py-1.5 font-mono text-xs font-medium ${
-                      active
-                        ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
-                        : 'border-theme-border bg-theme-soft text-theme-text'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
               <button
                 type="button"
                 onClick={() => setTargetMode('custom')}
