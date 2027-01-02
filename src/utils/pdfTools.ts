@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import JSZip from 'jszip';
-import { BookmarkEntry, PdfToolDefinition } from '../types';
+import { PdfToolDefinition } from '../types';
 import { loadImageFromBlob } from './imageProcessor';
 
 function pdfBytesToBlob(bytes: Uint8Array): Blob {
@@ -15,34 +15,26 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
 ).toString();
 
 export const PDF_TOOLS: PdfToolDefinition[] = [
-  // Editing (10)
-  { id: 'merge', category: 'editing', icon: 'Layers' },
-  { id: 'split', category: 'editing', icon: 'Scissors' },
-  { id: 'delete-pages', category: 'editing', icon: 'Trash2' },
-  { id: 'rearrange-pages', category: 'editing', icon: 'ArrowUpDown' },
-  { id: 'rotate-pages', category: 'editing', icon: 'RotateCw' },
-  { id: 'signature', category: 'editing', icon: 'PenTool' },
-  { id: 'watermark', category: 'editing', icon: 'Stamp' },
-  { id: 'page-numbers', category: 'editing', icon: 'Hash' },
-  { id: 'bookmarks', category: 'editing', icon: 'Bookmark', availability: 'offline' },
-  { id: 'pdf-redact-crop', category: 'editing', icon: 'Crop', availability: 'offline' },
-  // Optimization (4)
-  { id: 'compress', category: 'optimization', icon: 'Minimize2', availability: 'offline' },
-  { id: 'grayscale', category: 'optimization', icon: 'Contrast', availability: 'offline' },
-  { id: 'repair', category: 'optimization', icon: 'Wrench', availability: 'offline' },
-  { id: 'compare', category: 'optimization', icon: 'GitCompareArrows', availability: 'offline' },
-  // Security (3)
-  { id: 'protect', category: 'security', icon: 'Lock', availability: 'offline' },
-  { id: 'unlock', category: 'security', icon: 'Unlock', availability: 'offline' },
-  { id: 'metadata', category: 'security', icon: 'FileCode2', availability: 'offline' },
-  // Conversion (7)
-  { id: 'convert', category: 'conversion', icon: 'ArrowLeftRight', availability: 'offline' },
-  { id: 'pdf-to-image', category: 'conversion', icon: 'Image', availability: 'offline' },
-  { id: 'image-to-pdf', category: 'conversion', icon: 'FilePlus2', availability: 'offline' },
-  { id: 'pdf-to-zip', category: 'conversion', icon: 'FolderArchive', availability: 'offline' },
-  { id: 'extract-images', category: 'conversion', icon: 'Images', availability: 'offline' },
-  { id: 'pdf-to-text', category: 'conversion', icon: 'FileText', availability: 'offline' },
-  { id: 'image-editor', category: 'conversion', icon: 'SlidersHorizontal', availability: 'offline' },
+  // Editing & Organization
+  { id: 'merge', category: 'editing', icon: 'Layers', availability: 'offline', tier: 'essential' },
+  { id: 'split', category: 'editing', icon: 'Scissors', availability: 'offline', tier: 'essential' },
+  { id: 'organize-pages', category: 'editing', icon: 'ArrowUpDown', availability: 'offline', tier: 'essential' },
+  { id: 'signature', category: 'editing', icon: 'PenTool', availability: 'offline', tier: 'essential' },
+  { id: 'page-numbers', category: 'editing', icon: 'Hash', availability: 'offline', tier: 'essential' },
+  { id: 'watermark', category: 'editing', icon: 'Stamp', availability: 'offline', tier: 'advanced' },
+  { id: 'pdf-redact-crop', category: 'editing', icon: 'Crop', availability: 'offline', tier: 'advanced' },
+  // Optimization
+  { id: 'compress', category: 'optimization', icon: 'Minimize2', availability: 'offline', tier: 'essential' },
+  { id: 'grayscale', category: 'optimization', icon: 'Contrast', availability: 'offline', tier: 'essential' },
+  // Security
+  { id: 'unlock', category: 'security', icon: 'Unlock', availability: 'offline', tier: 'advanced' },
+  // Conversion & Image Tools
+  { id: 'convert', category: 'conversion', icon: 'ArrowLeftRight', availability: 'offline', tier: 'essential' },
+  { id: 'pdf-to-image', category: 'conversion', icon: 'Image', availability: 'offline', tier: 'essential' },
+  { id: 'image-to-pdf', category: 'conversion', icon: 'FilePlus2', availability: 'offline', tier: 'essential' },
+  { id: 'image-converter', category: 'conversion', icon: 'ArrowLeftRight', availability: 'offline', tier: 'essential' },
+  { id: 'image-editor', category: 'conversion', icon: 'SlidersHorizontal', availability: 'offline', tier: 'essential' },
+  { id: 'pdf-to-text', category: 'conversion', icon: 'FileText', availability: 'offline', tier: 'advanced' },
 ];
 
 export async function openPdfJsDocumentWithCleanup(bytes: Uint8Array, password?: string) {
@@ -67,11 +59,6 @@ export async function openPdfJsDocumentWithCleanup(bytes: Uint8Array, password?:
       }
     },
   };
-}
-
-export async function openPdfJsDocument(bytes: Uint8Array, password?: string) {
-  const { doc } = await openPdfJsDocumentWithCleanup(bytes, password);
-  return doc;
 }
 
 export async function renderPdfPageToCanvas(
@@ -138,46 +125,6 @@ export async function splitPdf(blob: Blob, keepPages1Based: number[]): Promise<B
   const copied = await dst.copyPages(src, indices);
   copied.forEach((p) => dst.addPage(p));
   return pdfBytesToBlob(await dst.save());
-}
-
-// 3. Delete Pages
-export async function deletePdfPages(blob: Blob, removePages1Based: number[]): Promise<Blob> {
-  const src = await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()), {
-    ignoreEncryption: true,
-  });
-  const removeSet = new Set(removePages1Based);
-  const keepIndices = src
-    .getPageIndices()
-    .filter((i) => !removeSet.has(i + 1));
-  if (keepIndices.length === 0) throw new Error('Cannot delete all pages from a PDF');
-  const dst = await PDFDocument.create();
-  const copied = await dst.copyPages(src, keepIndices);
-  copied.forEach((p) => dst.addPage(p));
-  return pdfBytesToBlob(await dst.save());
-}
-
-// 4. Rearrange Pages
-export async function rearrangePdfPages(blob: Blob, order1Based: number[]): Promise<Blob> {
-  return splitPdf(blob, order1Based);
-}
-
-// 5. Rotate Pages
-export async function rotatePdfPages(
-  blob: Blob,
-  angle: 90 | 180 | 270,
-  targetPages1Based?: number[]
-): Promise<Blob> {
-  const doc = await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()), {
-    ignoreEncryption: true,
-  });
-  const targets = targetPages1Based?.length ? new Set(targetPages1Based) : null;
-  doc.getPages().forEach((page, i) => {
-    if (!targets || targets.has(i + 1)) {
-      const current = page.getRotation().angle;
-      page.setRotation(degrees((current + angle) % 360));
-    }
-  });
-  return pdfBytesToBlob(await doc.save());
 }
 
 // 6. Digital Signature
@@ -262,24 +209,6 @@ export async function addPageNumbersPdf(
   return pdfBytesToBlob(await doc.save());
 }
 
-// 9. Bookmarks (embedded cleanly as PDF Subject/Keywords TOC manifest + app metadata)
-export async function saveBookmarksToPdf(
-  blob: Blob,
-  bookmarks: BookmarkEntry[]
-): Promise<Blob> {
-  const doc = await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()), {
-    ignoreEncryption: true,
-  });
-  const existingKw = doc.getKeywords() || '';
-  const cleaned = existingKw
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => s && !s.startsWith('pk-bm:'));
-  const serialized = bookmarks.map((b) => `pk-bm:${b.pageNumber}:${encodeURIComponent(b.title)}`);
-  doc.setKeywords([...cleaned, ...serialized]);
-  return pdfBytesToBlob(await doc.save());
-}
-
 // 10. Compress PDF (rasterized JPEG optimization) & 11. Grayscale PDF
 export async function rasterizeOptimizePdf(
   blob: Blob,
@@ -314,53 +243,7 @@ export async function rasterizeOptimizePdf(
   }
 }
 
-// 12. Repair PDF (rebuild cross-reference tables & object streams)
-export async function repairPdf(blob: Blob): Promise<Blob> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true, throwOnInvalidObject: false });
-  const rebuilt = await PDFDocument.create();
-  const copied = await rebuilt.copyPages(src, src.getPageIndices());
-  copied.forEach((p) => rebuilt.addPage(p));
-  if (src.getTitle()) rebuilt.setTitle(src.getTitle()!);
-  if (src.getAuthor()) rebuilt.setAuthor(src.getAuthor()!);
-  return pdfBytesToBlob(await rebuilt.save({ useObjectStreams: true }));
-}
-
-// 13. Compare PDF (extract text diff & page visual previews)
-export async function comparePdfs(blobA: Blob, blobB: Blob) {
-  const textA = await extractPdfText(blobA);
-  const textB = await extractPdfText(blobB);
-  const linesA = textA.split('\n').map((l) => l.trim()).filter(Boolean);
-  const linesB = textB.split('\n').map((l) => l.trim()).filter(Boolean);
-  const setA = new Set(linesA);
-  const setB = new Set(linesB);
-  const added = linesB.filter((l) => !setA.has(l));
-  const removed = linesA.filter((l) => !setB.has(l));
-
-  const [handleA, handleB] = await Promise.all([
-    openPdfJsDocumentWithCleanup(new Uint8Array(await blobA.arrayBuffer())),
-    openPdfJsDocumentWithCleanup(new Uint8Array(await blobB.arrayBuffer())),
-  ]);
-  try {
-    const canvasA = await renderPdfPageToCanvas(handleA.doc, 1, 0.9);
-    const canvasB = await renderPdfPageToCanvas(handleB.doc, 1, 0.9);
-
-    return {
-      pagesA: handleA.doc.numPages,
-      pagesB: handleB.doc.numPages,
-      addedCount: added.length,
-      removedCount: removed.length,
-      addedSample: added.slice(0, 12),
-      removedSample: removed.slice(0, 12),
-      previewA: canvasA.toDataURL('image/jpeg', 0.8),
-      previewB: canvasB.toDataURL('image/jpeg', 0.8),
-    };
-  } finally {
-    await Promise.all([handleA.destroy(), handleB.destroy()]);
-  }
-}
-
-// 14. Protect PDF (Real Web Crypto AES-256-GCM encrypted .pkvault envelope)
+// AES-256-GCM .pkvault constants used by unlockPdfOrVault
 const VAULT_MAGIC = new Uint8Array([0x50, 0x4b, 0x56, 0x31]); // "PKV1"
 
 async function deriveAesKey(password: string, salt: Uint8Array): Promise<CryptoKey> {
@@ -375,22 +258,6 @@ async function deriveAesKey(password: string, salt: Uint8Array): Promise<CryptoK
     false,
     ['encrypt', 'decrypt']
   );
-}
-
-export async function protectPdfToVault(blob: Blob, password: string): Promise<Blob> {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await deriveAesKey(password, salt);
-  const plaintext = new Uint8Array(await blob.arrayBuffer());
-  const ciphertext = new Uint8Array(
-    await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext)
-  );
-  const combined = new Uint8Array(4 + 16 + 12 + ciphertext.length);
-  combined.set(VAULT_MAGIC, 0);
-  combined.set(salt, 4);
-  combined.set(iv, 20);
-  combined.set(ciphertext, 32);
-  return new Blob([combined], { type: 'application/octet-stream' });
 }
 
 // 15. Unlock PDF (.pkvault AES-256-GCM OR password-protected PDF rendered cleanly)
@@ -433,49 +300,18 @@ export async function unlockPdfOrVault(blob: Blob, password: string): Promise<Bl
   }
 }
 
-// 16. Metadata Editor
-export async function readPdfMetadata(blob: Blob) {
-  const doc = await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()), {
-    ignoreEncryption: true,
-  });
-  return {
-    title: doc.getTitle() || '',
-    author: doc.getAuthor() || '',
-    subject: doc.getSubject() || '',
-    keywords: doc.getKeywords() || '',
-    pageCount: doc.getPageCount(),
-  };
-}
-
-export async function updatePdfMetadata(
-  blob: Blob,
-  meta: { title: string; author: string; subject: string; keywords: string }
-): Promise<Blob> {
-  const doc = await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()), {
-    ignoreEncryption: true,
-  });
-  doc.setTitle(meta.title);
-  doc.setAuthor(meta.author);
-  doc.setSubject(meta.subject);
-  doc.setKeywords(
-    meta.keywords
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-  );
-  return pdfBytesToBlob(await doc.save());
-}
-
-// 17. PDF to Image & 19. PDF to ZIP
+// 17. PDF to Image & ZIP bundling
 export async function renderPdfToImages(
   blob: Blob,
   format: 'jpeg' | 'png' = 'png',
   scale = 1.6,
-  onProgress?: (pct: number) => void
+  onProgress?: (pct: number) => void,
+  quality = 0.92
 ): Promise<{ name: string; blob: Blob; dataUrl: string }[]> {
   const { doc: pdfJs, destroy } = await openPdfJsDocumentWithCleanup(new Uint8Array(await blob.arrayBuffer()));
   try {
     const ext = format === 'jpeg' ? 'jpg' : 'png';
+    const clampedQuality = Math.max(0.4, Math.min(1, quality));
     const results: { name: string; blob: Blob; dataUrl: string }[] = [];
     for (let i = 1; i <= pdfJs.numPages; i++) {
       const canvas = await renderPdfPageToCanvas(pdfJs, i, scale);
@@ -483,13 +319,13 @@ export async function renderPdfToImages(
         canvas.toBlob(
           (res) => (res ? resolve(res) : reject(new Error('Render failed'))),
           `image/${format}`,
-          format === 'jpeg' ? 0.92 : undefined
+          format === 'jpeg' ? clampedQuality : undefined
         );
       });
       results.push({
         name: `page-${String(i).padStart(3, '0')}.${ext}`,
         blob: b,
-        dataUrl: canvas.toDataURL(`image/${format}`, 0.8),
+        dataUrl: canvas.toDataURL(`image/${format}`, format === 'jpeg' ? clampedQuality : 0.9),
       });
       onProgress?.(Math.round((i / pdfJs.numPages) * 100));
     }
@@ -530,14 +366,6 @@ export async function imagesToPdf(files: Blob[]): Promise<Blob> {
     page.drawImage(jpg, { x: 0, y: 0, width: jpg.width, height: jpg.height });
   }
   return pdfBytesToBlob(await pdf.save());
-}
-
-// 20. Extract Images (renders embedded PDF pages at crisp resolution for reliable offline export)
-export async function extractImagesFromPdf(
-  blob: Blob,
-  onProgress?: (pct: number) => void
-): Promise<{ name: string; blob: Blob; dataUrl: string }[]> {
-  return renderPdfToImages(blob, 'png', 1.8, onProgress);
 }
 
 // 21. PDF to Text

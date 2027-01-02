@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CopyCheck,
   Download,
@@ -46,6 +46,8 @@ interface DocumentManagerProps {
   onMoveDocument: (doc: DocumentItem, folderId: string | null) => Promise<void>;
   onDeleteDocument: (docId: string) => Promise<void>;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+  initialScope?: 'all' | 'recent' | 'favorites' | 'scans';
+  scopeRequestKey?: number;
 }
 
 export const DocumentManager: React.FC<DocumentManagerProps> = ({
@@ -63,10 +65,18 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
   onMoveDocument,
   onDeleteDocument,
   onToast,
+  initialScope = 'all',
+  scopeRequestKey,
 }) => {
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  const [scope, setScope] = useState<'all' | 'recent' | 'favorites' | 'scans'>('all');
+  const [scope, setScope] = useState<'all' | 'recent' | 'favorites' | 'scans'>(initialScope);
+
+  useEffect(() => {
+    if (scopeRequestKey !== undefined) {
+      setScope(initialScope);
+    }
+  }, [initialScope, scopeRequestKey]);
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'name' | 'date' | 'size' | 'recent'>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');

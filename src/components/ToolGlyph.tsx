@@ -11,28 +11,21 @@ export type ToolGlyphKind =
   | 'documents'
   | 'folder-new'
   | 'settings'
-  | 'compress'
   | 'compress-pdf'
   | 'compress-image'
   | 'convert'
   | 'merge'
   | 'split'
-  | 'delete-pages'
-  | 'rearrange-pages'
-  | 'rotate-pages'
+  | 'organize-pages'
   | 'redact-crop'
   | 'signature'
   | 'watermark'
   | 'page-numbers'
   | 'bookmarks'
   | 'grayscale'
-  | 'repair'
-  | 'compare'
-  | 'protect'
   | 'unlock'
-  | 'metadata'
-  | 'extract-images'
   | 'image-editor'
+  | 'image-converter'
   | 'security-shield'
   | 'upload'
   | 'download'
@@ -294,16 +287,6 @@ export const ToolGlyph: React.FC<ToolGlyphProps> = ({ kind, className = 'h-7 w-7
         </svg>
       );
 
-    case 'compress':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <rect x="7" y="14" width="26" height="12" rx="3" fill="#F97316" stroke="#C2410C" strokeWidth="1.7" />
-          <rect x="10" y="18.6" width="20" height="2.8" rx="1.4" fill="#FED7AA" />
-          <path d="M20 3v9M15.8 8.2L20 12.4l4.2-4.2" stroke="#C2410C" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M20 37v-9M15.8 31.8L20 27.6l4.2 4.2" stroke="#C2410C" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-
     case 'convert':
       return (
         <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
@@ -347,40 +330,16 @@ export const ToolGlyph: React.FC<ToolGlyphProps> = ({ kind, className = 'h-7 w-7
         </svg>
       );
 
-    case 'delete-pages':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <rect x="6" y="5" width="21" height="28" rx="3" fill="#FFFFFF" stroke="#E11D48" strokeWidth="2" />
-          <rect x="10" y="10.5" width="12" height="2" rx="1" fill="#FDA4AF" />
-          <rect x="10" y="15" width="13" height="2" rx="1" fill="#FECDD3" />
-          <rect x="10" y="19.5" width="8" height="2" rx="1" fill="#FECDD3" />
-          {/* Delete badge */}
-          <circle cx="28.5" cy="27.5" r="8.5" fill="#E11D48" stroke="#FFFFFF" strokeWidth="1.8" />
-          <path d="M25 24l7 7M32 24l-7 7" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
-        </svg>
-      );
-
-    case 'rearrange-pages':
+    case 'organize-pages':
       return (
         <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
           <rect x="4" y="6" width="15" height="20" rx="2.5" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.9" />
-          <text x="11.5" y="19.5" textAnchor="middle" fill="#B45309" fontSize="10.5" fontWeight="800" fontFamily="system-ui, sans-serif">1</text>
-          <rect x="21" y="14" width="15" height="20" rx="2.5" fill="#FFFFFF" stroke="#D97706" strokeWidth="1.9" />
-          <text x="28.5" y="27.5" textAnchor="middle" fill="#D97706" fontSize="10.5" fontWeight="800" fontFamily="system-ui, sans-serif">2</text>
-          {/* Swap arrows */}
-          <path d="M24 7h9M30 4.5l3 2.5-3 2.5" stroke="#B45309" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M16 33H7M10 30.5L7 33l3 2.5" stroke="#B45309" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-
-    case 'rotate-pages':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <rect x="6" y="10" width="18" height="24" rx="2.8" fill="#FFEDD5" stroke="#EA580C" strokeWidth="2" />
-          <rect x="9.5" y="15" width="11" height="2" rx="1" fill="#FDBA74" />
-          <rect x="9.5" y="19.5" width="8" height="2" rx="1" fill="#FDBA74" />
-          <path d="M17 6.5c8-1.5 16 3.5 17 11.8.6 5.2-1.8 10.4-6.3 13" stroke="#EA580C" strokeWidth="2.8" strokeLinecap="round" />
-          <path d="M27.2 26.8l-.6 5.5 5.4-1.2" stroke="#EA580C" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          <text x="11.5" y="19" textAnchor="middle" fill="#B45309" fontSize="9.5" fontWeight="800" fontFamily="system-ui, sans-serif">1</text>
+          <rect x="20" y="13" width="15" height="20" rx="2.5" fill="#FFFFFF" stroke="#DC2626" strokeWidth="1.9" />
+          <text x="27.5" y="26" textAnchor="middle" fill="#DC2626" fontSize="9.5" fontWeight="800" fontFamily="system-ui, sans-serif">2</text>
+          <path d="M23 6.5h9.5a2.5 2.5 0 0 1 2.5 2.5v2" stroke="#EA580C" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M32.4 9.2l2.6 2.3 2.2-2.6" stroke="#EA580C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M16 33.5H7.5L10.5 31M7.5 33.5l3 2.5" stroke="#B45309" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
 
@@ -454,46 +413,6 @@ export const ToolGlyph: React.FC<ToolGlyphProps> = ({ kind, className = 'h-7 w-7
         </svg>
       );
 
-    case 'repair':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <rect x="5" y="4.5" width="23" height="30" rx="3" fill="#F0FDFA" stroke="#0D9488" strokeWidth="2" />
-          <rect x="9.5" y="10" width="12" height="2" rx="1" fill="#5EEAD4" />
-          <rect x="9.5" y="15" width="10" height="2" rx="1" fill="#99F6E4" />
-          {/* Steel wrench */}
-          <path d="M28.8 18.2a6 6 0 0 0-7.2 7.2l-5.7 5.7a2.2 2.2 0 1 0 3.1 3.1l5.7-5.7a6 6 0 0 0 7.2-7.2l-3.2 3.2-2.9-2.9 3-3.4Z" fill="#0F766E" stroke="#FFFFFF" strokeWidth="1.5" strokeLinejoin="round" />
-        </svg>
-      );
-
-    case 'compare':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <rect x="3.5" y="6" width="14.5" height="28" rx="2.5" fill="#EEF2FF" stroke="#4F46E5" strokeWidth="1.8" />
-          <rect x="6.5" y="11" width="8.5" height="2.2" rx="1" fill="#818CF8" />
-          <rect x="6.5" y="16" width="8.5" height="2.2" rx="1" fill="#FCA5A5" />
-          <rect x="6.5" y="21" width="6" height="2.2" rx="1" fill="#818CF8" />
-
-          <rect x="22" y="6" width="14.5" height="28" rx="2.5" fill="#FFFFFF" stroke="#4F46E5" strokeWidth="1.8" />
-          <rect x="25" y="11" width="8.5" height="2.2" rx="1" fill="#818CF8" />
-          <rect x="25" y="16" width="8.5" height="2.2" rx="1" fill="#34D399" />
-          <rect x="25" y="21" width="8.5" height="2.2" rx="1" fill="#34D399" />
-
-          {/* Center divider */}
-          <line x1="20" y1="3" x2="20" y2="37" stroke="#6366F1" strokeWidth="2.2" strokeLinecap="round" />
-        </svg>
-      );
-
-    case 'protect':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <path d="M20 3.5L7 8.8v10.7C7 28 12.6 34.4 20 37c7.4-2.6 13-9 13-17.5V8.8L20 3.5Z" fill="#059669" stroke="#065F46" strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M15.8 19.2v-2.8a4.2 4.2 0 0 1 8.4 0v2.8" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
-          <rect x="13.2" y="19.2" width="13.6" height="10" rx="2.4" fill="#FFFFFF" />
-          <circle cx="20" cy="23.6" r="1.5" fill="#059669" />
-          <rect x="19.2" y="24.2" width="1.6" height="2.8" rx="0.8" fill="#059669" />
-        </svg>
-      );
-
     case 'unlock':
       return (
         <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
@@ -502,34 +421,6 @@ export const ToolGlyph: React.FC<ToolGlyphProps> = ({ kind, className = 'h-7 w-7
           <rect x="13.2" y="19.2" width="13.6" height="10" rx="2.4" fill="#FFFFFF" />
           <circle cx="20" cy="23.6" r="1.5" fill="#047857" />
           <rect x="19.2" y="24.2" width="1.6" height="2.8" rx="0.8" fill="#047857" />
-        </svg>
-      );
-
-    case 'metadata':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <rect x="5" y="4.5" width="24" height="30" rx="3" fill="#ECFEFF" stroke="#0891B2" strokeWidth="2" />
-          <rect x="9.5" y="10" width="14" height="2" rx="1" fill="#22D3EE" />
-          <rect x="9.5" y="14.8" width="10" height="2" rx="1" fill="#67E8F9" />
-          <rect x="9.5" y="19.6" width="13" height="2" rx="1" fill="#67E8F9" />
-          <circle cx="27.5" cy="27.5" r="8.2" fill="#0891B2" stroke="#FFFFFF" strokeWidth="1.8" />
-          <circle cx="27.5" cy="23.8" r="1.3" fill="#FFFFFF" />
-          <rect x="26.3" y="26.4" width="2.4" height="5.4" rx="1.2" fill="#FFFFFF" />
-        </svg>
-      );
-
-    case 'extract-images':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          {/* PDF source back */}
-          <rect x="4" y="6" width="19" height="24" rx="2.6" fill="#FEE2E2" stroke="#DC2626" strokeWidth="1.9" />
-          <rect x="7.5" y="11" width="11" height="2" rx="1" fill="#FCA5A5" />
-          {/* Extracted photo popping out */}
-          <rect x="14" y="14" width="22" height="19" rx="3" fill="#DBEAFE" stroke="#2563EB" strokeWidth="2" />
-          <circle cx="20.2" cy="19.5" r="2.2" fill="#F59E0B" />
-          <path d="M15.8 31l5.5-5.5 3.6 3 3.4-4 5.8 6.5H15.8Z" fill="#2563EB" />
-          {/* Pop-out arrow */}
-          <path d="M27.5 4.5h8v8M35 5l-7 7" stroke="#2563EB" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
 
@@ -544,6 +435,17 @@ export const ToolGlyph: React.FC<ToolGlyphProps> = ({ kind, className = 'h-7 w-7
           <line x1="6" y1="34.5" x2="21" y2="34.5" stroke="#4F46E5" strokeWidth="2.6" strokeLinecap="round" />
           <circle cx="21" cy="34.5" r="3.4" fill="#4F46E5" stroke="#FFFFFF" strokeWidth="1.4" />
         </svg>
+      );
+
+    case 'image-converter':
+      return (
+        <ConvertPairGlyph
+          fromLabel="JPG"
+          toLabel="PNG"
+          fromColor="#2563EB"
+          toColor="#0891B2"
+          className={className}
+        />
       );
 
     case 'security-shield':

@@ -28,6 +28,7 @@ import { formatBytes } from '../utils/helpers';
 import { notifyDownloadResult, saveFileBlob, shareFileBlob } from '../utils/download';
 import { getDocumentBlob } from '../utils/storage';
 import { getConversionIconTone, iconChipClass, iconFgClass } from '../theme/iconColors';
+import { resolveFileType } from '../utils/fileTypes';
 import { USE_AUTHENTIC_FORMAT_ICONS, renderConversionGlyph } from './AppIconRegistry';
 import { ToolGlyph } from './ToolGlyph';
 
@@ -93,8 +94,15 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
   const [result, setResult] = useState<ConvertResult | null>(null);
 
   const activeMeta = CONVERSION_LIST.find((c) => c.id === conversionId)!;
-  const pdfConversions = CONVERSION_LIST.filter((c) => c.group === 'pdf');
-  const imgConversions = CONVERSION_LIST.filter((c) => c.group === 'image');
+  const docConversionIds: ConversionId[] = [
+    'pdf-to-docx',
+    'image-to-pdf',
+    'pdf-to-xlsx',
+    'pdf-to-pptx',
+  ];
+  const primaryConversions = CONVERSION_LIST.filter(
+    (c) => docConversionIds.includes(c.id) || c.id === conversionId
+  );
 
   useEffect(() => {
     if (!initialPdfFile || activeMeta.group !== 'pdf') return;
@@ -242,9 +250,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
   const isImageToImage = activeMeta.group === 'image' && conversionId !== 'image-to-pdf';
 
   const resultDocKind = (res: ConvertResult): DocumentItem['kind'] => {
-    if (res.mimeType === 'application/pdf') return 'pdf';
-    if (res.mimeType.startsWith('image/')) return 'image';
-    return 'zip';
+    return resolveFileType(res.fileName, res.mimeType).docKind;
   };
 
   return (
@@ -262,80 +268,37 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({
       <section className="space-y-4 rounded-2xl border border-theme-border bg-theme-surface p-5 text-theme-text shadow-xs">
         <h3 className="font-display text-sm font-semibold text-theme-text">{cv.stepSelect}</h3>
 
-        <div className="space-y-2">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-theme-muted">
-            {cv.groupPdf}
-          </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-            {pdfConversions.map((item) => {
-              const active = conversionId === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelectConversion(item.id)}
-                  className={`cutify-tool-interactive flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium ${
-                    active
-                      ? 'border-theme-accent bg-theme-accent text-theme-on-accent shadow-xs'
-                      : 'border-theme-border bg-theme-soft text-theme-text'
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {primaryConversions.map((item) => {
+            const active = conversionId === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectConversion(item.id)}
+                className={`cutify-tool-interactive flex min-h-[48px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs font-medium ${
+                  active
+                    ? 'border-theme-accent bg-theme-accent text-theme-on-accent shadow-xs'
+                    : 'border-theme-border bg-theme-soft text-theme-text'
+                }`}
+              >
+                <span
+                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                    USE_AUTHENTIC_FORMAT_ICONS
+                      ? active
+                        ? 'bg-white/95 shadow-xs'
+                        : 'bg-theme-surface/80 ring-1 ring-inset ring-theme-border/60'
+                      : active
+                        ? 'bg-white/20 text-current'
+                        : iconChipClass(getConversionIconTone(item.id))
                   }`}
                 >
-                  <span
-                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                      USE_AUTHENTIC_FORMAT_ICONS
-                        ? active
-                          ? 'bg-white/95 shadow-xs'
-                          : 'bg-theme-surface/80 ring-1 ring-inset ring-theme-border/60'
-                        : active
-                          ? 'bg-white/20 text-current'
-                          : iconChipClass(getConversionIconTone(item.id))
-                    }`}
-                  >
-                    {getConversionIcon(item.id)}
-                  </span>
-                  <span className="truncate">{cv.items[item.id].name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-theme-muted">
-            {cv.groupImage}
-          </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-            {imgConversions.map((item) => {
-              const active = conversionId === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelectConversion(item.id)}
-                  className={`cutify-tool-interactive flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium ${
-                    active
-                      ? 'border-theme-accent bg-theme-accent text-theme-on-accent shadow-xs'
-                      : 'border-theme-border bg-theme-soft text-theme-text'
-                  }`}
-                >
-                  <span
-                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                      USE_AUTHENTIC_FORMAT_ICONS
-                        ? active
-                          ? 'bg-white/95 shadow-xs'
-                          : 'bg-theme-surface/80 ring-1 ring-inset ring-theme-border/60'
-                        : active
-                          ? 'bg-white/20 text-current'
-                          : iconChipClass(getConversionIconTone(item.id))
-                    }`}
-                  >
-                    {getConversionIcon(item.id)}
-                  </span>
-                  <span className="truncate">{cv.items[item.id].name}</span>
-                </button>
-              );
-            })}
-          </div>
+                  {getConversionIcon(item.id)}
+                </span>
+                <span className="truncate">{cv.items[item.id].name}</span>
+              </button>
+            );
+          })}
         </div>
 
         <p className="text-xs text-theme-muted">{cv.items[conversionId].desc}</p>

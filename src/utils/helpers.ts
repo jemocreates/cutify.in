@@ -67,6 +67,23 @@ export function sortDocuments(
   });
 }
 
+/**
+ * Returns the top `limit` recently opened documents sorted by `lastOpenedAt` descending
+ * (newest first), without mutating or deleting any source records.
+ * Unopened documents (without `lastOpenedAt`) sort after opened ones by `updatedAt` descending.
+ */
+export function getRecentHomeDocuments(docs: DocumentItem[], limit = 2): DocumentItem[] {
+  if (limit <= 0) return [];
+  return [...docs]
+    .sort((a, b) => {
+      const aOpened = a.lastOpenedAt || 0;
+      const bOpened = b.lastOpenedAt || 0;
+      if (aOpened !== bOpened) return bOpened - aOpened;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    })
+    .slice(0, limit);
+}
+
 export function parseTagInput(raw: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];

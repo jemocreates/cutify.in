@@ -7,7 +7,7 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
 
 /**
- * Reference MainActivity integration for Capacitor 9 Open With support.
+ * Reference MainActivity integration for Capacitor 9 Open With & Camera Permission support.
  * Copy the registerPlugin, onCreate, and onNewIntent logic into your native
  * android/app/src/main/java/<your-package>/MainActivity.java.
  */
@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(OpenWithPlugin.class);
+        registerPlugin(CameraPermissionPlugin.class);
         super.onCreate(savedInstanceState);
         forwardIntentToPlugin(getIntent());
     }

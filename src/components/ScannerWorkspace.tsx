@@ -13,11 +13,13 @@ import {
   GripVertical,
   ImagePlus,
   Loader2,
+  MoreVertical,
   Plus,
   Redo2,
   RefreshCw,
   RotateCw,
   ScanText,
+  Settings,
   SlidersHorizontal,
   Sparkles,
   SplitSquareHorizontal,
@@ -78,6 +80,11 @@ import {
   sanitizeFileName,
 } from '../utils/helpers';
 import { notifyDownloadResult, saveFileBlob } from '../utils/download';
+import {
+  checkCameraPermissionStatus,
+  ensureScannerCameraPermission,
+  openAndroidAppSettings,
+} from '../utils/cameraPermissions';
 import { InteractiveCropOverlay } from './InteractiveCropOverlay';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -127,6 +134,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
   const streamRef = useRef<MediaStream | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraPermissionPermanentDenied, setCameraPermissionPermanentDenied] = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [flashOn, setFlashOn] = useState(false);
   const [flashSupported, setFlashSupported] = useState(false);
@@ -156,9 +164,31 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
   const [confirmDeletePage, setConfirmDeletePage] = useState<ScanPage | null>(null);
   const [confirmClearSession, setConfirmClearSession] = useState(false);
   const [retakeTargetId, setRetakeTargetId] = useState<string | null>(null);
+  const [batchMenuOpen, setBatchMenuOpen] = useState(false);
+  const batchMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!batchMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (batchMenuRef.current && !batchMenuRef.current.contains(event.target as Node)) {
+        setBatchMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setBatchMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [batchMenuOpen]);
 
   const [exportOptions, setExportOptions] = useState<ExportOptions>({
-    format: kind === 'photo' ? 'jpg' : 'pdf',
+    format: 'pdf',
     pageSize: settings.defaultPageSize,
     orientation: 'auto',
     quality: settings.defaultQuality,
@@ -177,7 +207,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
       setMode(kind === 'book' ? 'two-page' : 'single');
       setExportOptions((prev) => ({
         ...prev,
-        format: kind === 'photo' ? 'jpg' : 'pdf',
+        format: 'pdf',
         fileName: `${kind}-scan-${new Date().toISOString().slice(0, 10)}`,
       }));
     }
@@ -321,6 +351,19 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
   const startCamera = useCallback(
     async (requestedFacing: 'environment' | 'user' = facingMode) => {
       setCameraError(null);
+      setCameraPermissionPermanentDenied(false);
+
+      const permCheck = await ensureScannerCameraPermission();
+      if (!permCheck.allowed) {
+        const permanent = permCheck.status.permanentlyDenied || permCheck.status.state === 'denied';
+        setCameraPermissionPermanentDenied(permanent);
+        setCameraError(
+          permanent ? t.scanner.cameraPermissionBlockedDesc : t.scanner.cameraPermissionDesc
+        );
+        setCameraActive(false);
+        return;
+      }
+
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraError(t.scanner.cameraUnavailable);
         return;
@@ -357,11 +400,24 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
         setFacingMode(requestedFacing);
         setCameraActive(true);
       } catch {
-        setCameraError(t.scanner.cameraPermissionDesc);
+        const status = await checkCameraPermissionStatus();
+        const permanent =
+          status.platform === 'android' &&
+          (status.permanentlyDenied || status.state === 'denied');
+        setCameraPermissionPermanentDenied(permanent);
+        setCameraError(
+          permanent ? t.scanner.cameraPermissionBlockedDesc : t.scanner.cameraPermissionDesc
+        );
         setCameraActive(false);
       }
     },
-    [facingMode, stopCamera, t.scanner.cameraPermissionDesc, t.scanner.cameraUnavailable]
+    [
+      facingMode,
+      stopCamera,
+      t.scanner.cameraPermissionBlockedDesc,
+      t.scanner.cameraPermissionDesc,
+      t.scanner.cameraUnavailable,
+    ]
   );
 
   const toggleFlash = async () => {
@@ -393,17 +449,14 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
   };
 
   const getDefaultFilterForKind = (k: ScannerKind): ScanFilter => {
-    if (k === 'photo') return 'enhancedColor';
     if (k === 'book') return 'document';
     return settings.defaultFilter || 'document';
   };
 
   const getDefaultAdjustmentsForKind = (k: ScannerKind): ImageAdjustments =>
-    k === 'photo'
-      ? { ...DEFAULT_ADJUSTMENTS, autoRestore: true, shadowRemoval: 0, sharpness: 15 }
-      : k === 'book'
-        ? { ...DEFAULT_ADJUSTMENTS, shadowRemoval: 65, dewarpStrength: 28 }
-        : { ...DEFAULT_ADJUSTMENTS, shadowRemoval: 55 };
+    k === 'book'
+      ? { ...DEFAULT_ADJUSTMENTS, shadowRemoval: 65, dewarpStrength: 28 }
+      : { ...DEFAULT_ADJUSTMENTS, shadowRemoval: 55 };
 
   const getCachedOriginalImage = useCallback(async (originalKey: string): Promise<HTMLImageElement> => {
     if (activeOrigImgRef.current?.key === originalKey) {
@@ -508,7 +561,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
           0,
           filter,
           adjustments,
-          kind === 'photo' ? 2000 : 1700,
+          1700,
           'image/jpeg',
           0.92,
           { cacheKey: origKey }
@@ -573,7 +626,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
           0,
           filter,
           adjustments,
-          kind === 'photo' ? 2000 : 1700,
+          1700,
           'image/jpeg',
           0.92,
           { cacheKey: origKey }
@@ -721,7 +774,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
         nextRot,
         nextFilter,
         nextAdj,
-        page.kind === 'photo' ? 2000 : 1700,
+        1700,
         'image/jpeg',
         0.9,
         { cacheKey: page.originalKey }
@@ -831,7 +884,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
           p.rotation,
           filter,
           p.adjustments,
-          p.kind === 'photo' ? 2000 : 1700,
+          1700,
           'image/jpeg',
           0.9,
           { cacheKey: p.originalKey }
@@ -957,7 +1010,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
           p.rotation,
           activePage.filter,
           activePage.adjustments,
-          p.kind === 'photo' ? 2000 : 1700,
+          1700,
           'image/jpeg',
           0.9,
           { cacheKey: p.originalKey }
@@ -1192,7 +1245,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
       const combinedOcr = collected.map((c) => c.ocrText || '').filter(Boolean).join('\n\n');
       let outBlob: Blob;
       let outName: string;
-      let docKind: 'scan' | 'photo' | 'pdf' | 'zip' | 'image' = kind === 'photo' ? 'photo' : 'scan';
+      let docKind: 'scan' | 'pdf' | 'zip' | 'image' = 'scan';
 
       if (exportOptions.format === 'pdf') {
         outBlob = await exportImagesToPdf(collected, exportOptions);
@@ -1220,7 +1273,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
           c.toBlob((b) => (b ? resolve(b) : reject(new Error('Encode error'))), fmt, exportOptions.quality / 100)
         );
         outName = ensureExtension(base, ext);
-        docKind = kind === 'photo' ? 'photo' : 'image';
+        docKind = 'image';
       }
 
       if (action === 'library') {
@@ -1267,8 +1320,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
     'document',
   ];
 
-  const modeTitle =
-    kind === 'book' ? t.scanner.titleBook : kind === 'photo' ? t.scanner.titlePhoto : t.scanner.titleDoc;
+  const modeTitle = kind === 'book' ? t.scanner.titleBook : t.scanner.titleDoc;
 
   return (
     <div className="space-y-5">
@@ -1282,21 +1334,22 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
         onChange={handleImportFiles}
       />
 
-      {/* Scanner Header Bar */}
-      <div className="flex flex-col gap-3 border-b border-theme-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-theme-border bg-theme-soft p-1">
+      {/* 1. Scanner type selector: Document Scanner, Book Scanner and three-dot menu for Photo Scanner, all in one compact row */}
+      <div className="flex items-center justify-between gap-2 border-b border-theme-border pb-4">
+        <div className="flex flex-nowrap items-center gap-1.5 rounded-xl border border-theme-border bg-theme-soft p-1 overflow-x-auto">
           {([
             { id: 'document', label: t.scanner.titleDoc, icon: <ScanText className="h-3.5 w-3.5" /> },
             { id: 'book', label: t.scanner.titleBook, icon: <BookOpen className="h-3.5 w-3.5" /> },
-            { id: 'photo', label: t.scanner.titlePhoto, icon: <ImagePlus className="h-3.5 w-3.5" /> },
           ] as { id: ScannerKind; label: string; icon: React.ReactNode }[]).map((tab) => {
             const active = kind === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => onChangeKind(tab.id)}
-                className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
+                onClick={() => {
+                  onChangeKind(tab.id);
+                }}
+                className={`flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
                   active
                     ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
                     : 'border-transparent bg-transparent text-theme-text hover:bg-theme-surface'
@@ -1315,29 +1368,14 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               </button>
             );
           })}
+
+          {/* Scanner types row */}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleUndo}
-            disabled={historyPast.length === 0}
-            aria-label={t.common.undo}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-theme-border bg-theme-soft text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent disabled:opacity-40 disabled:hover:border-theme-border disabled:hover:bg-theme-soft disabled:hover:text-theme-text"
-          >
-            <Undo2 className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleRedo}
-            disabled={historyFuture.length === 0}
-            aria-label={t.common.redo}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-theme-border bg-theme-soft text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent disabled:opacity-40 disabled:hover:border-theme-border disabled:hover:bg-theme-soft disabled:hover:text-theme-text"
-          >
-            <Redo2 className="h-4 w-4" />
-          </button>
+        {/* Session actions when pages exist */}
+        <div className="flex items-center gap-2">
           {pages.length > 0 && (
-            <>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmClearSession(true)}
@@ -1357,64 +1395,147 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 )}
                 {t.common.export}
               </button>
-            </>
+            </div>
           )}
         </div>
       </div>
 
-      {/* Mode Selector + Quick Capture Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {([
-            { id: 'single', label: t.scanner.modeSingle },
-            { id: 'two-page', label: t.scanner.modeTwoPage },
-            { id: 'manual', label: t.scanner.modeManual },
-            { id: 'batch', label: t.scanner.modeBatch },
-          ] as { id: ScanMode; label: string }[]).map((m) => (
+      {/* 2. Undo button aligned to the far left and Redo button aligned to the far right */}
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={handleUndo}
+          disabled={historyPast.length === 0}
+          aria-label={t.common.undo}
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-theme-border bg-theme-soft text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent disabled:opacity-40 disabled:hover:border-theme-border disabled:hover:bg-theme-soft disabled:hover:text-theme-text"
+        >
+          <Undo2 className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={handleRedo}
+          disabled={historyFuture.length === 0}
+          aria-label={t.common.redo}
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-theme-border bg-theme-soft text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent disabled:opacity-40 disabled:hover:border-theme-border disabled:hover:bg-theme-soft disabled:hover:text-theme-text"
+        >
+          <Redo2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* 3. Capture Mode Selector: Single Page, Two-Page Spread, Manual + Batch in overflow menu */}
+      <div className="flex items-center gap-1.5">
+        {([
+          { id: 'single', label: t.scanner.modeSingle },
+          { id: 'two-page', label: t.scanner.modeTwoPage },
+          { id: 'manual', label: t.scanner.modeManual },
+        ] as { id: ScanMode; label: string }[]).map((m) => {
+          const active = mode === m.id;
+          return (
             <button
               key={m.id}
               type="button"
               onClick={() => setMode(m.id)}
-              className={`whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
-                mode === m.id
+              className={`whitespace-nowrap rounded-xl border px-3.5 py-1.5 text-xs font-medium transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
+                active
                   ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
                   : 'border-theme-border bg-theme-soft text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent'
               }`}
             >
               {m.label}
             </button>
-          ))}
-        </div>
+          );
+        })}
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Batch mode overflow menu */}
+        <div ref={batchMenuRef} className="relative">
           <button
+            id="scanner-batch-mode-btn"
             type="button"
-            onClick={() => (cameraActive ? stopCamera() : startCamera())}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-navy bg-theme-navy px-3 py-1.5 text-xs font-medium text-theme-on-navy transition-colors duration-[220ms] ease-out hover:border-theme-navy-hover hover:bg-theme-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
+            aria-haspopup="menu"
+            aria-expanded={batchMenuOpen}
+            aria-label={t.scanner.modeBatch}
+            onClick={() => setBatchMenuOpen((open) => !open)}
+            className={`flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border px-2 py-1.5 transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent ${
+              mode === 'batch'
+                ? 'border-theme-accent bg-theme-accent text-theme-on-accent'
+                : 'border-theme-border bg-theme-soft text-theme-text hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent'
+            }`}
           >
-            {USE_AUTHENTIC_FORMAT_ICONS ? (
-              <ToolGlyph kind="camera" className="h-4 w-4 shrink-0" />
-            ) : (
-              <Camera className="h-3.5 w-3.5" />
-            )}
-            {cameraActive ? t.scanner.stopCamera : t.scanner.startCamera}
+            <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRetakeTargetId(null);
-              fileInputRef.current?.click();
-            }}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-border bg-theme-soft px-3 py-1.5 text-xs font-medium text-theme-text transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-accent hover:text-theme-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
-          >
-            {USE_AUTHENTIC_FORMAT_ICONS ? (
-              <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
-            ) : (
-              <Upload className="h-3.5 w-3.5" />
-            )}
-            {t.scanner.importImages}
-          </button>
+
+          {batchMenuOpen && (
+            <div
+              role="menu"
+              aria-labelledby="scanner-batch-mode-btn"
+              className="absolute left-0 top-full z-30 mt-1.5 min-w-[170px] rounded-xl border border-theme-border bg-theme-surface p-1 shadow-lg"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                aria-current={mode === 'batch' ? 'true' : undefined}
+                onClick={() => {
+                  setBatchMenuOpen(false);
+                  setMode('batch');
+                }}
+                className={`flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-theme-soft focus-visible:bg-theme-soft focus-visible:outline-none ${
+                  mode === 'batch' ? 'bg-theme-soft font-semibold text-theme-text' : 'text-theme-text'
+                }`}
+              >
+                <span className="flex-1 truncate">{t.scanner.batchModeLabel}</span>
+                {mode === 'batch' && <Check className="h-3.5 w-3.5 shrink-0 text-theme-accent-text" />}
+              </button>
+            </div>
+          )}
         </div>
+      </div>
+
+      {/* 4. Two prominent equal-sized action buttons: Open Camera and Import Images */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => (cameraActive ? stopCamera() : startCamera())}
+          className={`flex min-h-[72px] w-full items-center gap-4 rounded-2xl border px-5 py-4 text-left shadow-sm transition-colors duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent focus-visible:ring-offset-2 sm:min-h-[80px] sm:px-6 ${
+            cameraActive
+              ? 'border-theme-navy bg-theme-navy text-theme-on-navy hover:border-theme-navy-hover hover:bg-theme-navy-hover'
+              : 'border-theme-accent bg-theme-accent text-theme-on-accent hover:border-theme-accent-hover hover:bg-theme-accent-hover'
+          }`}
+        >
+          {USE_AUTHENTIC_FORMAT_ICONS ? (
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/95 shadow-xs">
+              <ToolGlyph kind="camera" className="h-7 w-7" />
+            </span>
+          ) : (
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-theme-on-accent/15">
+              <Camera className="h-6 w-6" strokeWidth={1.85} />
+            </span>
+          )}
+          <span className="font-display text-base font-semibold tracking-tight sm:text-lg">
+            {cameraActive ? t.scanner.stopCamera : t.scanner.startCamera}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setRetakeTargetId(null);
+            fileInputRef.current?.click();
+          }}
+          className="flex min-h-[72px] w-full items-center gap-4 rounded-2xl border border-theme-border-strong/70 bg-theme-surface px-5 py-4 text-left text-theme-text shadow-xs transition-colors duration-[220ms] ease-out hover:border-theme-accent hover:bg-theme-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent focus-visible:ring-offset-2 sm:min-h-[80px] sm:px-6"
+        >
+          {USE_AUTHENTIC_FORMAT_ICONS ? (
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-theme-soft ring-1 ring-inset ring-theme-border/80">
+              <ToolGlyph kind="upload" className="h-7 w-7" />
+            </span>
+          ) : (
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-theme-soft ring-1 ring-inset ring-theme-border/80">
+              <Upload className="h-6 w-6" strokeWidth={1.85} />
+            </span>
+          )}
+          <span className="font-display text-base font-semibold tracking-tight sm:text-lg">
+            {t.scanner.importImages}
+          </span>
+        </button>
       </div>
 
       {/* Live Camera Viewfinder */}
@@ -1519,9 +1640,22 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
       )}
 
       {cameraError && (
-        <div className="rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm text-[var(--color-warning-text)]">
+        <div
+          role="alert"
+          className="rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm text-[var(--color-warning-text)]"
+        >
           <p className="font-medium">{t.scanner.cameraPermissionTitle}</p>
-          <p className="mt-1 text-xs">{cameraError}</p>
+          <p className="mt-1 text-xs leading-relaxed">{cameraError}</p>
+          {cameraPermissionPermanentDenied && (
+            <button
+              type="button"
+              onClick={() => void openAndroidAppSettings()}
+              className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-theme-accent bg-theme-accent px-3.5 py-2 text-xs font-semibold text-theme-on-accent transition-colors hover:border-theme-accent-hover hover:bg-theme-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
+            >
+              <Settings className="h-3.5 w-3.5 shrink-0" />
+              {t.scanner.openAppSettings}
+            </button>
+          )}
         </div>
       )}
 
@@ -1538,7 +1672,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 SCANNER_KIND_TONE[kind]
               )}`}
             >
-              {kind === 'book' ? <BookOpen className="h-6 w-6" /> : kind === 'photo' ? <ImagePlus className="h-6 w-6" /> : <ScanText className="h-6 w-6" />}
+              {kind === 'book' ? <BookOpen className="h-6 w-6" /> : <ScanText className="h-6 w-6" />}
             </div>
           )}
           <h2 className="mt-4 font-display text-lg font-semibold text-theme-text">
@@ -1547,35 +1681,6 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
           <p className="mx-auto mt-2 max-w-md text-sm text-theme-muted">
             {t.scanner.noPagesHint}
           </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => (cameraActive ? stopCamera() : startCamera())}
-              className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-accent bg-theme-accent px-4 py-2 text-xs font-medium text-theme-on-accent transition-colors duration-[220ms] ease-out hover:border-theme-accent-hover hover:bg-theme-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
-            >
-              {USE_AUTHENTIC_FORMAT_ICONS ? (
-                <ToolGlyph kind="camera" className="h-4 w-4 shrink-0" />
-              ) : (
-                <Camera className="h-3.5 w-3.5" />
-              )}
-              {cameraActive ? t.scanner.stopCamera : t.scanner.startCamera}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setRetakeTargetId(null);
-                fileInputRef.current?.click();
-              }}
-              className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-theme-navy bg-theme-navy px-4 py-2 text-xs font-medium text-theme-on-navy transition-colors duration-[220ms] ease-out hover:border-theme-navy-hover hover:bg-theme-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
-            >
-              {USE_AUTHENTIC_FORMAT_ICONS ? (
-                <ToolGlyph kind="upload" className="h-4 w-4 shrink-0" />
-              ) : (
-                <Upload className="h-3.5 w-3.5" />
-              )}
-              {t.scanner.importImages}
-            </button>
-          </div>
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">

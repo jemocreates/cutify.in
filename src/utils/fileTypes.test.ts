@@ -146,4 +146,24 @@ describe('isPhase1Viewable & helpers', () => {
     assert.ok(accept.includes('.txt'));
     assert.ok(!accept.includes('.pptx'));
   });
+
+  it('provides localized Open PDF and preserved Open File shortcut copy across all 11 languages', async () => {
+    const { SUPPORTED_LOCALES, getTranslations } = await import('../i18n/translations');
+    assert.equal(SUPPORTED_LOCALES.length, 11);
+    const en = getTranslations('en');
+    for (const loc of SUPPORTED_LOCALES) {
+      const tr = getTranslations(loc.code);
+      assert.ok(tr.home.shortcuts.openPdfFile.trim().length > 0, `Missing openPdfFile for ${loc.code}`);
+      assert.ok(tr.home.shortcuts.openPdfFileDesc.trim().length > 0, `Missing openPdfFileDesc for ${loc.code}`);
+      assert.ok(tr.home.shortcuts.openPdf.trim().length > 0, `Missing openPdf for ${loc.code}`);
+      assert.ok(tr.home.shortcuts.openPdfDesc.trim().length > 0, `Missing openPdfDesc for ${loc.code}`);
+      if (loc.code !== 'en') {
+        assert.notEqual(
+          tr.home.shortcuts.openPdfFile,
+          en.home.shortcuts.openPdfFile,
+          `Expected translated openPdfFile for ${loc.code}`
+        );
+      }
+    }
+  });
 });

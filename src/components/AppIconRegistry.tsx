@@ -37,24 +37,19 @@ export function renderCategoryGlyph(
   className = 'h-5 w-5'
 ): React.ReactNode {
   switch (category) {
-    case 'pdf':
+    case 'pdf-essentials':
       return <FileFormatGlyph kind="pdf" className={className} />;
-    case 'compress':
-      return <ToolGlyph kind="compress" className={className} />;
-    case 'image':
+    case 'image-tools':
       return <FileFormatGlyph kind="image" className={className} />;
-    case 'convert':
+    case 'doc-conversion':
       return <ToolGlyph kind="convert" className={className} />;
-    case 'view-manage':
-      return <ToolGlyph kind="documents" className={className} />;
-    case 'scan-create':
-      return <ToolGlyph kind="scanner" className={className} />;
+    case 'file-viewer':
+      return <ToolGlyph kind="file-viewer" className={className} />;
   }
 }
 
 export function renderScannerGlyph(kind: ScannerKind, className = 'h-6 w-6'): React.ReactNode {
   if (kind === 'book') return <ToolGlyph kind="scan-book" className={className} />;
-  if (kind === 'photo') return <ToolGlyph kind="scan-photo" className={className} />;
   return <ToolGlyph kind="scan-doc" className={className} />;
 }
 
@@ -149,38 +144,27 @@ const TOOL_GLYPH_MAP: Record<string, ToolGlyphKind> = {
   'image-compress': 'compress-image',
   merge: 'merge',
   split: 'split',
-  'delete-pages': 'delete-pages',
-  'rearrange-pages': 'rearrange-pages',
-  'rotate-pages': 'rotate-pages',
+  'organize-pages': 'organize-pages',
   'pdf-redact-crop': 'redact-crop',
   signature: 'signature',
   watermark: 'watermark',
   'page-numbers': 'page-numbers',
-  bookmarks: 'bookmarks',
   grayscale: 'grayscale',
-  repair: 'repair',
-  compare: 'compare',
-  protect: 'protect',
   unlock: 'unlock',
-  metadata: 'metadata',
-  'extract-images': 'extract-images',
   'image-editor': 'image-editor',
+  'image-converter': 'image-converter',
   'scan-document': 'scan-doc',
   'scan-doc': 'scan-doc',
   'scan-book': 'scan-book',
-  'scan-photo': 'scan-photo',
   'pdf-viewer': 'file-viewer',
-  'open-pdf': 'file-viewer',
   'all-tools': 'tools',
   documents: 'documents',
-  'recent-docs': 'documents',
-  settings: 'settings',
   convert: 'convert',
 };
 
 /**
- * Returns the unique authentic SVG glyph for any of Cutify's 41 hub tools
- * or 24 PDF tools. Returns null only if an unknown ID is requested.
+ * Returns the unique authentic SVG glyph for any of Cutify's catalog tools
+ * or PDF tools. Returns null only if an unknown ID is requested.
  */
 export function renderToolGlyph(
   id: string | PdfToolId,
@@ -203,8 +187,6 @@ export function renderToolGlyph(
       return renderConversionGlyph(id, className);
     case 'pdf-to-image':
       return <FileFormatGlyph kind="image" badge="IMG" className={className} />;
-    case 'pdf-to-zip':
-      return <FileFormatGlyph kind="zip" className={className} />;
     case 'pdf-to-text':
       return <FileFormatGlyph kind="txt" className={className} />;
   }
@@ -219,44 +201,26 @@ export function renderToolGlyph(
 /** List of all hub tool IDs backed by authentic glyphs (used by regression tests). */
 export const AUTHENTIC_TOOL_IDS = [
   'pdf-compress',
-  'image-compress',
-  'pdf-to-docx',
-  'pdf-to-xlsx',
-  'pdf-to-pptx',
-  'pdf-to-jpg',
-  'pdf-to-png',
-  'image-to-pdf',
-  'pdf-to-image',
-  'pdf-to-zip',
-  'extract-images',
-  'pdf-to-text',
   'merge',
   'split',
-  'delete-pages',
-  'rearrange-pages',
-  'rotate-pages',
-  'pdf-redact-crop',
+  'organize-pages',
   'signature',
-  'watermark',
   'page-numbers',
-  'bookmarks',
   'grayscale',
-  'repair',
-  'compare',
-  'protect',
-  'unlock',
-  'metadata',
+  'image-compress',
   'image-editor',
-  'jpg-to-png',
-  'png-to-jpg',
-  'jpg-to-webp',
-  'png-to-webp',
-  'webp-to-jpg',
-  'webp-to-png',
+  'image-converter',
   'scan-document',
   'scan-book',
-  'scan-photo',
+  'pdf-to-docx',
+  'image-to-pdf',
+  'pdf-to-image',
   'pdf-viewer',
   'documents',
-  'settings',
+  'pdf-to-xlsx',
+  'pdf-to-pptx',
+  'pdf-to-text',
+  'pdf-redact-crop',
+  'unlock',
+  'watermark',
 ] as const;

@@ -1,38 +1,29 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   ArrowUpDown,
-  Bookmark,
   BookOpen,
+  ChevronDown,
   Contrast,
   Crop,
-  FileCode2,
-  FileImage,
   FilePlus2,
   FileSpreadsheet,
   FileText,
-  FolderArchive,
   FolderOpen,
-  GitCompareArrows,
   Hash,
-  Image as ImageIcon,
   ImageDown,
-  ImagePlus,
   Images,
   Layers,
-  Lock,
   Minimize2,
+  MoreVertical,
   PenTool,
   Presentation,
-  RotateCw,
   ScanText,
   Scissors,
   Search,
-  Settings,
   SlidersHorizontal,
   Stamp,
   Star,
-  Trash2,
   Unlock,
   Wrench,
   X,
@@ -44,6 +35,7 @@ import {
   filterHubTools,
   filterVisibleCatalog,
   getHubToolById,
+  splitCatalogByTier,
 } from '../data/toolsHubCatalog';
 import { TranslationStrings } from '../i18n/translations';
 import { toolCardTouchProps } from '../utils/touchFeedback';
@@ -63,35 +55,24 @@ import { ToolGlyph } from './ToolGlyph';
 const HUB_ICON_MAP: Record<string, React.ReactNode> = {
   ArrowLeftRight: <ArrowLeftRight className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   ArrowUpDown: <ArrowUpDown className="h-[22px] w-[22px]" strokeWidth={1.6} />,
-  Bookmark: <Bookmark className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   BookOpen: <BookOpen className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   Contrast: <Contrast className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   Crop: <Crop className="h-[22px] w-[22px]" strokeWidth={1.6} />,
-  FileCode2: <FileCode2 className="h-[22px] w-[22px]" strokeWidth={1.6} />,
-  FileImage: <FileImage className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   FilePlus2: <FilePlus2 className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   FileSpreadsheet: <FileSpreadsheet className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   FileText: <FileText className="h-[22px] w-[22px]" strokeWidth={1.6} />,
-  FolderArchive: <FolderArchive className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   FolderOpen: <FolderOpen className="h-[22px] w-[22px]" strokeWidth={1.6} />,
-  GitCompareArrows: <GitCompareArrows className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   Hash: <Hash className="h-[22px] w-[22px]" strokeWidth={1.6} />,
-  Image: <ImageIcon className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   ImageDown: <ImageDown className="h-[22px] w-[22px]" strokeWidth={1.6} />,
-  ImagePlus: <ImagePlus className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   Images: <Images className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   Layers: <Layers className="h-[22px] w-[22px]" strokeWidth={1.6} />,
-  Lock: <Lock className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   Minimize2: <Minimize2 className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   PenTool: <PenTool className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   Presentation: <Presentation className="h-[22px] w-[22px]" strokeWidth={1.6} />,
-  RotateCw: <RotateCw className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   ScanText: <ScanText className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   Scissors: <Scissors className="h-[22px] w-[22px]" strokeWidth={1.6} />,
-  Settings: <Settings className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   SlidersHorizontal: <SlidersHorizontal className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   Stamp: <Stamp className="h-[22px] w-[22px]" strokeWidth={1.6} />,
-  Trash2: <Trash2 className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   Unlock: <Unlock className="h-[22px] w-[22px]" strokeWidth={1.6} />,
   Wrench: <Wrench className="h-[22px] w-[22px]" strokeWidth={1.6} />,
 };
@@ -109,6 +90,8 @@ interface AllToolsHubProps {
   onClearActivePdf?: () => void;
 }
 
+const INITIAL_RECENT_VISIBLE = 2;
+
 export const AllToolsHub: React.FC<AllToolsHubProps> = ({
   t,
   isOnline,
@@ -120,11 +103,37 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
   onClearActivePdf,
 }) => {
   const [search, setSearch] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showAllRecent, setShowAllRecent] = useState(false);
+  const [recentMenuOpen, setRecentMenuOpen] = useState(false);
+  const recentMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!recentMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (recentMenuRef.current && !recentMenuRef.current.contains(event.target as Node)) {
+        setRecentMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setRecentMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [recentMenuOpen]);
 
   const visibleCatalog = useMemo(
     () => filterVisibleCatalog(ALL_TOOLS_CATALOG, isOnline),
     [isOnline]
   );
+
+  const catalogCounts = useMemo(() => splitCatalogByTier(visibleCatalog), [visibleCatalog]);
 
   const favoriteTools = useMemo(
     () =>
@@ -148,6 +157,11 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
     [recentIds, isOnline]
   );
 
+  const displayedRecentTools = useMemo(
+    () => (showAllRecent ? recentTools : recentTools.slice(0, INITIAL_RECENT_VISIBLE)),
+    [recentTools, showAllRecent]
+  );
+
   const isSearching = search.trim().length > 0;
 
   const filteredTools = useMemo(
@@ -155,14 +169,21 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
     [visibleCatalog, t, search]
   );
 
+  const { essential: filteredEssential, advanced: filteredAdvanced } = useMemo(
+    () => splitCatalogByTier(filteredTools),
+    [filteredTools]
+  );
+
   const visibleSections = useMemo(
     () =>
       HUB_CATEGORY_ORDER.map((cat) => ({
         cat,
-        entries: filteredTools.filter((item) => item.category === cat),
+        entries: filteredEssential.filter((item) => item.category === cat),
       })).filter((section) => section.entries.length > 0),
-    [filteredTools]
+    [filteredEssential]
   );
+
+  const advancedExpanded = showAdvanced || (isSearching && filteredAdvanced.length > 0);
 
   const renderToolItem = (entry: HubToolEntry, keyPrefix: string) => {
     const copy = entry.getCopy(t);
@@ -186,7 +207,7 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
           title={copy.desc}
           aria-label={`${copy.name} — ${copy.desc}`}
           {...toolCardTouchProps}
-          className="cutify-tool-card-hub flex w-full flex-col items-center justify-start gap-2.5 rounded-xl px-2 py-3 text-center text-theme-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-border-strong"
+          className="cutify-tool-card-hub flex min-h-[108px] w-full flex-col items-center justify-start gap-2.5 rounded-xl px-2 py-3 text-center text-theme-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-border-strong"
         >
           {authenticGlyph ? (
             <span className="cutify-hub-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-theme-soft/75 p-1 ring-1 ring-inset ring-theme-border/60 transition-transform duration-150 group-hover:scale-105 group-hover:bg-white/95">
@@ -214,13 +235,13 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
           onClick={() => onToggleFavorite(entry.id)}
           aria-pressed={isFav}
           aria-label={isFav ? t.toolsHub.removeFavorite : t.toolsHub.addFavorite}
-          className={`absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-md focus-visible:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-theme-border-strong ${
+          className={`absolute right-0.5 top-0.5 z-10 flex h-8 w-8 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-theme-border-strong ${
             isFav
               ? `${iconFgClass('amber')} opacity-100`
               : 'text-theme-muted opacity-0 group-hover:opacity-100 hover:text-theme-text'
           }`}
         >
-          <Star className={`h-3 w-3 ${isFav ? 'fill-current' : ''}`} strokeWidth={1.75} />
+          <Star className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} strokeWidth={1.75} />
         </button>
       </div>
     );
@@ -242,7 +263,8 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
           </h2>
           <p className="text-sm text-theme-muted">{t.toolsHub.subtitle}</p>
           <p className="text-xs tabular-nums text-theme-muted/90">
-            {visibleCatalog.length}{' '}
+            {catalogCounts.essential.length} {t.toolsHub.essentialsNote} ·{' '}
+            {catalogCounts.advanced.length} {t.toolsHub.advancedTitle.toLowerCase()} ·{' '}
             {isOnline ? t.toolsHub.onlineCatalogNote : t.toolsHub.offlineCatalogNote}
           </p>
         </div>
@@ -259,7 +281,7 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
                 type="button"
                 onClick={onClearActivePdf}
                 aria-label={t.common.close}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-theme-muted hover:bg-theme-soft hover:text-theme-text"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-theme-muted hover:bg-theme-soft hover:text-theme-text"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -285,14 +307,14 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.toolsHub.searchPlaceholder}
             aria-label={t.toolsHub.searchPlaceholder}
-            className="w-full rounded-xl border border-theme-border bg-theme-surface py-2.5 pl-10 pr-10 text-sm text-theme-text focus:border-theme-text focus:outline-none"
+            className="min-h-[44px] w-full rounded-xl border border-theme-border bg-theme-surface py-2.5 pl-10 pr-10 text-sm text-theme-text focus:border-theme-text focus:outline-none"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
               aria-label={t.toolsHub.clearSearch}
-              className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-theme-muted hover:bg-theme-soft hover:text-theme-text"
+              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-theme-muted hover:bg-theme-soft hover:text-theme-text"
             >
               <X className="h-4 w-4" strokeWidth={1.75} />
             </button>
@@ -300,14 +322,14 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
         </div>
       </div>
 
-      {/* Vertical Category Sections (No horizontal category tabs) */}
-      {isSearching && visibleSections.length === 0 ? (
+      {/* Category Sections + Collapsible Advanced Section */}
+      {isSearching && visibleSections.length === 0 && filteredAdvanced.length === 0 ? (
         <div className="py-12 text-center">
           <p className="text-sm text-theme-muted">{t.common.noResults}</p>
         </div>
       ) : (
         <div className="space-y-10 sm:space-y-12">
-          {/* Favourite Tools (only shown when populated and not searching) */}
+          {/* Favourite Tools */}
           {!isSearching && favoriteTools.length > 0 && (
             <section className="space-y-4" aria-labelledby="hub-favorites-heading">
               <h3
@@ -325,20 +347,56 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
             </section>
           )}
 
-          {/* Recently Used (only shown when populated and not searching) */}
+          {/* Recently Used */}
           {!isSearching && recentTools.length > 0 && (
             <section className="space-y-4" aria-labelledby="hub-recent-heading">
-              <h3
-                id="hub-recent-heading"
-                className="font-display text-lg font-bold uppercase tracking-wide text-theme-text sm:text-xl"
-              >
-                {t.toolsHub.recentTitle}
-              </h3>
-              {renderToolGrid(recentTools, 'recent')}
+              <div className="flex items-center justify-between gap-2">
+                <h3
+                  id="hub-recent-heading"
+                  className="font-display text-lg font-bold uppercase tracking-wide text-theme-text sm:text-xl"
+                >
+                  {t.toolsHub.recentTitle}
+                </h3>
+
+                <div ref={recentMenuRef} className="relative">
+                  <button
+                    id="hub-recent-menu-btn"
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={recentMenuOpen}
+                    aria-label={t.toolsHub.recentMenuLabel}
+                    onClick={() => setRecentMenuOpen((open) => !open)}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-theme-muted transition-colors hover:bg-theme-soft hover:text-theme-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
+                  >
+                    <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
+
+                  {recentMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-labelledby="hub-recent-menu-btn"
+                      className="absolute right-0 top-full z-20 mt-1.5 min-w-[160px] rounded-xl border border-theme-border bg-theme-surface p-1 shadow-lg"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowAllRecent((prev) => !prev);
+                          setRecentMenuOpen(false);
+                        }}
+                        className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-theme-text transition-colors hover:bg-theme-soft focus-visible:bg-theme-soft focus-visible:outline-none"
+                      >
+                        {showAllRecent ? t.toolsHub.showLessRecent : t.toolsHub.viewAllRecent}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+              {renderToolGrid(displayedRecentTools, 'recent')}
             </section>
           )}
 
-          {/* All 6 Required Categories */}
+          {/* 4 Primary Student Categories */}
           {visibleSections.map(({ cat, entries }) => (
             <section key={cat} aria-labelledby={`hub-cat-${cat}`} className="space-y-4">
               <h3
@@ -359,6 +417,47 @@ export const AllToolsHub: React.FC<AllToolsHubProps> = ({
               {renderToolGrid(entries, cat)}
             </section>
           ))}
+
+          {/* Collapsible Advanced Tools Section (collapsed by default; auto-expands on search match) */}
+          {filteredAdvanced.length > 0 && (
+            <section
+              aria-labelledby="hub-advanced-heading"
+              className="rounded-2xl border border-theme-border bg-theme-surface p-4 sm:p-5"
+            >
+              <button
+                type="button"
+                id="hub-advanced-heading"
+                aria-expanded={advancedExpanded}
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="flex min-h-[48px] w-full items-center justify-between gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent rounded-xl"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-base font-bold uppercase tracking-wide text-theme-text sm:text-lg">
+                      {t.toolsHub.advancedTitle}
+                    </span>
+                    <span className="font-mono text-xs font-semibold tabular-nums text-theme-muted">
+                      ({filteredAdvanced.length})
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-theme-muted">
+                    {t.toolsHub.advancedDesc}
+                  </p>
+                </div>
+                <ChevronDown
+                  className={`h-5 w-5 shrink-0 text-theme-muted transition-transform duration-200 ${
+                    advancedExpanded ? 'rotate-180 text-theme-text' : ''
+                  }`}
+                />
+              </button>
+
+              {advancedExpanded && (
+                <div className="mt-5 border-t border-theme-border/70 pt-5">
+                  {renderToolGrid(filteredAdvanced, 'advanced')}
+                </div>
+              )}
+            </section>
+          )}
         </div>
       )}
     </div>

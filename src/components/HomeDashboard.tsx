@@ -1,10 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
   FileText,
-  FolderOpen,
-  ImagePlus,
+  MoreVertical,
   RotateCcw,
   ScanText,
   Star,
@@ -12,11 +11,12 @@ import {
 } from 'lucide-react';
 import { AppView, DocumentItem, ScanSessionMeta, ScannerKind } from '../types';
 import { TranslationStrings } from '../i18n/translations';
-import { formatBytes, formatDate } from '../utils/helpers';
+import { formatBytes, formatDate, getRecentHomeDocuments } from '../utils/helpers';
 import { toolCardTouchProps } from '../utils/touchFeedback';
 import { getToolIconTone, iconChipClass, iconFgClass } from '../theme/iconColors';
 import { DocumentTypeIcon } from './DocumentTypeIcon';
 import { USE_AUTHENTIC_FORMAT_ICONS, renderToolGlyph } from './AppIconRegistry';
+import { FileFormatGlyph } from './FileFormatGlyph';
 import { ToolGlyph } from './ToolGlyph';
 
 interface HomeDashboardProps {
@@ -27,7 +27,9 @@ interface HomeDashboardProps {
   recoverableSession: { meta: ScanSessionMeta; pageCount: number } | null;
   onStartScanner: (kind: ScannerKind) => void;
   onNavigate: (view: AppView) => void;
+  onViewAllRecent: () => void;
   onOpenDocument: (doc: DocumentItem) => void;
+  onOpenPdfFile: (file: File) => void | Promise<void>;
   onRestoreSession: () => void;
   onDiscardSession: () => void;
 }
@@ -40,10 +42,42 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   recoverableSession,
   onStartScanner,
   onNavigate,
+  onViewAllRecent,
   onOpenDocument,
+  onOpenPdfFile,
   onRestoreSession,
   onDiscardSession,
 }) => {
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+  const [recentMenuOpen, setRecentMenuOpen] = useState(false);
+  const recentMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!recentMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (recentMenuRef.current && !recentMenuRef.current.contains(event.target as Node)) {
+        setRecentMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setRecentMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [recentMenuOpen]);
+
+  const handlePdfPickerChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    await onOpenPdfFile(picked);
+  };
   const shortcuts: {
     id: string;
     title: string;
@@ -61,20 +95,20 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
       onClick: () => onStartScanner('document'),
     },
     {
+      id: 'open-pdf-picker',
+      title: t.home.shortcuts.openPdfFile,
+      desc: t.home.shortcuts.openPdfFileDesc,
+      icon: <FileFormatGlyph kind="pdf" className="h-10 w-10 drop-shadow-xs" />,
+      fallbackIcon: <FileText className="h-5 w-5" />,
+      onClick: () => pdfInputRef.current?.click(),
+    },
+    {
       id: 'scan-book',
       title: t.home.shortcuts.scanBook,
       desc: t.home.shortcuts.scanBookDesc,
       icon: renderToolGlyph('scan-book', 'h-10 w-10 drop-shadow-xs'),
       fallbackIcon: <BookOpen className="h-5 w-5" />,
       onClick: () => onStartScanner('book'),
-    },
-    {
-      id: 'scan-photo',
-      title: t.home.shortcuts.scanPhoto,
-      desc: t.home.shortcuts.scanPhotoDesc,
-      icon: renderToolGlyph('scan-photo', 'h-10 w-10 drop-shadow-xs'),
-      fallbackIcon: <ImagePlus className="h-5 w-5" />,
-      onClick: () => onStartScanner('photo'),
     },
     {
       id: 'open-pdf',
@@ -87,22 +121,16 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     {
       id: 'all-tools',
       title: t.home.shortcuts.allTools,
-      desc: t.home.shortcuts.allToolsDesc.replace('39', String(visibleToolCount)),
+      desc: t.home.shortcuts.allToolsDesc
+        .replace('{count}', String(visibleToolCount))
+        .replace('39', String(visibleToolCount)),
       icon: renderToolGlyph('all-tools', 'h-10 w-10 drop-shadow-xs'),
       fallbackIcon: <Wrench className="h-5 w-5" />,
       onClick: () => onNavigate('tools'),
     },
-    {
-      id: 'recent-docs',
-      title: t.home.shortcuts.recentDocs,
-      desc: t.home.shortcuts.recentDocsDesc,
-      icon: renderToolGlyph('documents', 'h-10 w-10 drop-shadow-xs'),
-      fallbackIcon: <FolderOpen className="h-5 w-5" />,
-      onClick: () => onNavigate('documents'),
-    },
   ];
 
-  const recent = documents.slice(0, 6);
+  const recent = getRecentHomeDocuments(documents, 2);
 
   return (
     <div className="space-y-8">
@@ -160,13 +188,25 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           {t.home.headline}
         </h2>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-theme-muted">
-          {t.home.subtitle.replace('39', String(visibleToolCount))}
+          {t.home.subtitle
+            .replace('{count}', String(visibleToolCount))
+            .replace('39', String(visibleToolCount))}
         </p>
         <p className="mt-3 text-xs text-theme-muted/85">{t.home.privacyNote}</p>
       </section>
 
-      {/* 6 Dedicated Home Shortcuts */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Hidden Native PDF File Picker */}
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        onChange={handlePdfPickerChange}
+        className="hidden"
+        aria-label={t.home.shortcuts.openPdfFile}
+      />
+
+      {/* Dedicated Home Shortcuts */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {shortcuts.map((card) => (
           <button
             key={card.id}
@@ -207,13 +247,39 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             {t.home.recentHeading}
           </h3>
           {documents.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onNavigate('documents')}
-              className="whitespace-nowrap text-xs font-semibold text-theme-accent-text hover:underline"
-            >
-              {t.home.viewAll}
-            </button>
+            <div ref={recentMenuRef} className="relative">
+              <button
+                id="home-recent-menu-btn"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={recentMenuOpen}
+                aria-label={t.home.recentMenuLabel}
+                onClick={() => setRecentMenuOpen((open) => !open)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-theme-muted transition-colors hover:bg-theme-soft hover:text-theme-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent sm:h-8 sm:w-8"
+              >
+                <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+
+              {recentMenuOpen && (
+                <div
+                  role="menu"
+                  aria-labelledby="home-recent-menu-btn"
+                  className="absolute right-0 top-full z-20 mt-1.5 min-w-[160px] rounded-xl border border-theme-border bg-theme-surface p-1 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setRecentMenuOpen(false);
+                      onViewAllRecent();
+                    }}
+                    className="flex min-h-[44px] w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-theme-text transition-colors hover:bg-theme-soft focus-visible:bg-theme-soft focus-visible:outline-none"
+                  >
+                    {t.home.viewAllOption}
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </div>
 
@@ -264,7 +330,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       {formatBytes(doc.size)}
                     </td>
                     <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-theme-muted">
-                      {formatDate(doc.updatedAt, locale)}
+                      {formatDate(doc.lastOpenedAt || doc.updatedAt, locale)}
                     </td>
                   </tr>
                 ))}

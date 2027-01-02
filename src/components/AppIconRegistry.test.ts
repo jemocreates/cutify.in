@@ -18,8 +18,8 @@ test('rollback flag USE_AUTHENTIC_FORMAT_ICONS defaults to true', () => {
   assert.equal(USE_AUTHENTIC_FORMAT_ICONS, true);
 });
 
-test('covers all 41 catalog tools with authentic glyph mappings', () => {
-  assert.equal(ALL_TOOLS_CATALOG.length, 41);
+test('covers all 23 catalog tools with authentic glyph mappings', () => {
+  assert.equal(ALL_TOOLS_CATALOG.length, 23);
   const idSet = new Set<string>(AUTHENTIC_TOOL_IDS);
   for (const tool of ALL_TOOLS_CATALOG) {
     assert.equal(idSet.has(tool.id), true, `Missing catalog tool in AUTHENTIC_TOOL_IDS: ${tool.id}`);
@@ -27,8 +27,8 @@ test('covers all 41 catalog tools with authentic glyph mappings', () => {
   }
 });
 
-test('covers all 24 PDF tools with authentic glyph mappings', () => {
-  assert.equal(PDF_TOOLS.length, 24);
+test('covers all 16 PDF tools with authentic glyph mappings', () => {
+  assert.equal(PDF_TOOLS.length, 16);
   for (const tool of PDF_TOOLS) {
     assert.notEqual(renderToolGlyph(tool.id), null, `Missing glyph for PDF tool: ${tool.id}`);
   }
@@ -45,8 +45,14 @@ test('covers all conversions, categories, nav views, and scanner kinds', () => {
   for (const view of views) {
     assert.ok(renderNavGlyph(view), `Missing nav glyph: ${view}`);
   }
-  const kinds: ScannerKind[] = ['document', 'book', 'photo'];
+  const kinds: ScannerKind[] = ['document', 'book'];
   for (const kind of kinds) {
     assert.ok(renderScannerGlyph(kind), `Missing scanner glyph: ${kind}`);
   }
+});
+
+test('assigns red PDF icon tone to Home Open PDF picker shortcut', async () => {
+  const { getToolIconTone } = await import('../theme/iconColors');
+  assert.equal(getToolIconTone('open-pdf-picker'), 'red');
+  assert.equal(getToolIconTone('open-pdf'), 'red');
 });

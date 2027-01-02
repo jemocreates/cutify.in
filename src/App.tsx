@@ -44,7 +44,6 @@ import {
   CompressFocusMode,
   HubToolEntry,
   filterVisibleCatalog,
-  resolveHubIdForPdfTool,
   resolveHubIdForScanner,
   resolveHubIdForView,
 } from './data/toolsHubCatalog';
@@ -64,9 +63,69 @@ import {
   resolveViewerDocForPopState,
 } from './utils/navigation';
 import { subscribeToOpenWithFiles } from './utils/openWith';
+import { ensureLaunchCameraPermission } from './utils/cameraPermissions';
 import { isPhase1Viewable, resolveFileType } from './utils/fileTypes';
 
 export type { ActiveToolLaunch, CutifyHistoryState };
+
+const VALID_PDF_TOOL_IDS = new Set<string>([
+  'merge',
+  'split',
+  'organize-pages',
+  'signature',
+  'watermark',
+  'page-numbers',
+  'pdf-redact-crop',
+  'compress',
+  'grayscale',
+  'unlock',
+  'convert',
+  'pdf-to-image',
+  'image-to-pdf',
+  'pdf-to-text',
+  'image-editor',
+  'image-converter',
+]);
+
+function normalizeHistoryToolLaunch(
+  raw: CutifyHistoryState['toolLaunch']
+): CutifyHistoryState['toolLaunch'] {
+  if (!raw || typeof raw.toolId !== 'string') return null;
+  const rawId = raw.toolId as string;
+  if (rawId === 'delete-pages' || rawId === 'rearrange-pages' || rawId === 'rotate-pages') {
+    return { toolId: 'organize-pages' };
+  }
+  if (rawId === 'pdf-to-zip' || rawId === 'pdf-to-jpg' || rawId === 'pdf-to-png') {
+    return { toolId: 'pdf-to-image' };
+  }
+  if (
+    rawId === 'jpg-to-png' ||
+    rawId === 'png-to-jpg' ||
+    rawId === 'jpg-to-webp' ||
+    rawId === 'png-to-webp' ||
+    rawId === 'webp-to-jpg' ||
+    rawId === 'webp-to-png'
+  ) {
+    return { toolId: 'image-converter' };
+  }
+  if (rawId === 'convert' && raw.conversionId) {
+    if (raw.conversionId === 'pdf-to-jpg' || raw.conversionId === 'pdf-to-png') {
+      return { toolId: 'pdf-to-image' };
+    }
+    if (
+      raw.conversionId === 'jpg-to-png' ||
+      raw.conversionId === 'png-to-jpg' ||
+      raw.conversionId === 'jpg-to-webp' ||
+      raw.conversionId === 'png-to-webp' ||
+      raw.conversionId === 'webp-to-jpg' ||
+      raw.conversionId === 'webp-to-png'
+    ) {
+      return { toolId: 'image-converter' };
+    }
+  }
+  if (!VALID_PDF_TOOL_IDS.has(rawId)) return null;
+  return raw;
+}
 
 function getInitialNavState(): CutifyHistoryState {
   try {
@@ -75,7 +134,7 @@ function getInitialNavState(): CutifyHistoryState {
       if (state && typeof state.view === 'string') {
         return {
           view: state.view as AppView,
-          toolLaunch: state.toolLaunch ?? null,
+          toolLaunch: normalizeHistoryToolLaunch(state.toolLaunch ?? null),
           scannerKind: state.scannerKind ?? 'document',
           docId: state.docId ?? null,
           idx: typeof state.idx === 'number' ? state.idx : 0,
@@ -104,6 +163,10 @@ export default function App() {
   const [activeToolLaunch, setActiveToolLaunch] = useState<ActiveToolLaunch | null>(
     initialNav.toolLaunch ? { ...initialNav.toolLaunch, key: Date.now() } : null
   );
+  const [documentsScopeRequest, setDocumentsScopeRequest] = useState<{
+    scope: 'all' | 'recent';
+    key: number;
+  }>({ scope: 'all', key: 0 });
 
   const historyIdxRef = useRef<number>(initialNav.idx);
   const activeViewRef = useRef<AppView>(activeView);
@@ -154,6 +217,7 @@ export default function App() {
   const viewerDirtyRef = useRef<boolean>(false);
   const popStateSeqRef = useRef<number>(0);
   const didRestoreInitialDocRef = useRef<boolean>(false);
+  const didCheckLaunchCameraPermRef = useRef<boolean>(false);
 
   useEffect(() => {
     documentsRef.current = documents;
@@ -197,6 +261,13 @@ export default function App() {
   useEffect(() => {
     saveToolsHubPrefs(toolsPrefs);
   }, [toolsPrefs]);
+
+  // First-launch Android CAMERA permission prompt (no repeat prompt once granted/denied; never blocks app launch)
+  useEffect(() => {
+    if (didCheckLaunchCameraPermRef.current) return;
+    didCheckLaunchCameraPermRef.current = true;
+    void ensureLaunchCameraPermission();
+  }, []);
 
   const markRecentTool = useCallback((hubToolId: string) => {
     setToolsPrefs((prev) => recordRecentTool(prev, hubToolId));
@@ -248,13 +319,15 @@ export default function App() {
       source: DocumentItem['source'],
       folderId: string | null = null,
       pageCount?: number,
-      extractedText?: string
+      extractedText?: string,
+      lastOpenedAt?: number
     ): Promise<DocumentItem> => {
       const contentHash = await computeBlobHash(blob);
       const resolvedMime =
         blob.type && blob.type !== 'application/octet-stream'
           ? blob.type
           : resolveFileType(name, blob.type).mimeType;
+      const now = Date.now();
       const doc: DocumentItem = {
         id: generateId('doc'),
         name,
@@ -264,8 +337,9 @@ export default function App() {
         pageCount,
         folderId,
         favorite: false,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
+        createdAt: now,
+        updatedAt: now,
+        ...(lastOpenedAt !== undefined ? { lastOpenedAt } : {}),
         source,
         contentHash,
         extractedText,
@@ -322,6 +396,77 @@ export default function App() {
     }
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
+
+  const openLocalFileInViewer = useCallback(
+    async (blob: Blob, name: string, saveToLibrary = true) => {
+      const loadAction = async () => {
+        try {
+          const info = resolveFileType(name, blob.type);
+          if (saveToLibrary) {
+            const pageCount =
+              info.format === 'pdf'
+                ? await getPdfPageCount(blob).catch(() => undefined)
+                : undefined;
+            const normalizedBlob =
+              blob.type && blob.type !== 'application/octet-stream'
+                ? blob
+                : new Blob([blob], { type: info.mimeType });
+            const saved = await storeBlobAsDocument(
+              normalizedBlob,
+              name,
+              info.docKind,
+              'imported',
+              null,
+              pageCount,
+              undefined,
+              Date.now()
+            );
+            setViewerDoc(saved);
+            setViewerBlob(normalizedBlob);
+            pushNavigationState({
+              view: 'viewer',
+              docId: saved.id,
+              toolLaunch: null,
+            });
+          } else {
+            setViewerDoc({
+              id: generateId('tmp'),
+              name,
+              mimeType:
+                blob.type && blob.type !== 'application/octet-stream'
+                  ? blob.type
+                  : info.mimeType,
+              kind: info.docKind,
+              size: blob.size,
+              folderId: null,
+              favorite: false,
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+              source: 'imported',
+              contentHash: '',
+            });
+            setViewerBlob(blob);
+            pushNavigationState({
+              view: 'viewer',
+              docId: null,
+              toolLaunch: null,
+            });
+          }
+          if (activeViewRef.current !== 'viewer') {
+            setActiveView('viewer');
+            window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+          }
+        } catch {
+          showToast(t.common.error, 'error');
+        }
+      };
+
+      requestWithUnsavedGuard(() => {
+        void loadAction();
+      });
+    },
+    [pushNavigationState, requestWithUnsavedGuard, showToast, storeBlobAsDocument, t.common.error]
+  );
 
   const handleOpenDocument = async (doc: DocumentItem) => {
     const blob = await getDocumentBlob(doc.id);
@@ -452,9 +597,7 @@ export default function App() {
     scanner:
       scannerKind === 'book'
         ? t.scanner.titleBook
-        : scannerKind === 'photo'
-          ? t.scanner.titlePhoto
-          : t.scanner.titleDoc,
+        : t.scanner.titleDoc,
     tools: t.toolsHub.title,
     viewer: t.viewer.title,
     documents: t.documents.title,
@@ -476,6 +619,9 @@ export default function App() {
         if (view === 'tools') {
           setActiveToolLaunch(null);
         }
+        if (view === 'documents') {
+          setDocumentsScopeRequest({ scope: 'all', key: Date.now() });
+        }
         const hubId = resolveHubIdForView(view);
         if (hubId) {
           markRecentTool(hubId);
@@ -494,6 +640,24 @@ export default function App() {
     },
     [handleBackToHub, markRecentTool, pushNavigationState, requestWithUnsavedGuard]
   );
+
+  const handleViewAllRecentDocuments = useCallback(() => {
+    const executeNavigate = () => {
+      const hubId = resolveHubIdForView('documents');
+      if (hubId) {
+        markRecentTool(hubId);
+      }
+      setDocumentsScopeRequest({ scope: 'recent', key: Date.now() });
+      pushNavigationState({
+        view: 'documents',
+        toolLaunch: null,
+      });
+      setActiveView('documents');
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    };
+
+    requestWithUnsavedGuard(executeNavigate);
+  }, [markRecentTool, pushNavigationState, requestWithUnsavedGuard]);
 
   // Ensure initial history state is valid CutifyHistoryState
   useEffect(() => {
@@ -530,9 +694,10 @@ export default function App() {
       historyIdxRef.current = typeof state.idx === 'number' ? state.idx : 0;
       setActiveView(state.view);
 
-      if (state.toolLaunch) {
+      const normalizedLaunch = normalizeHistoryToolLaunch(state.toolLaunch ?? null);
+      if (normalizedLaunch) {
         setActiveToolLaunch({
-          ...state.toolLaunch,
+          ...normalizedLaunch,
           key: Date.now(),
         });
       } else {
@@ -658,7 +823,9 @@ export default function App() {
               'pdf',
               'imported',
               null,
-              pageCount
+              pageCount,
+              undefined,
+              Date.now()
             );
             setViewerDoc(saved);
             setViewerBlob(file.blob);
@@ -720,7 +887,9 @@ export default function App() {
           }
           onStartScanner={handleStartScanner}
           onNavigate={handleNavigate}
+          onViewAllRecent={handleViewAllRecentDocuments}
           onOpenDocument={handleOpenDocument}
+          onOpenPdfFile={(file) => openLocalFileInViewer(file, file.name, true)}
           onRestoreSession={handleRestoreSession}
           onDiscardSession={handleDiscardSession}
         />
@@ -747,9 +916,6 @@ export default function App() {
           <PdfToolsView
             key={`${activeToolLaunch.toolId}-${activeToolLaunch.compressMode ?? ''}-${activeToolLaunch.conversionId ?? ''}-${activeToolLaunch.key}`}
             t={t}
-            isOnline={isOnline}
-            layoutMode={settings.layoutMode}
-            onChangeLayoutMode={(layoutMode) => updateSettings({ layoutMode })}
             documents={documents}
             initialTool={activeToolLaunch.toolId}
             initialCompressMode={activeToolLaunch.compressMode}
@@ -759,7 +925,6 @@ export default function App() {
             }
             initialPdfFile={incomingPdfFile}
             onBackToHub={handleBackToHub}
-            onToolOpen={(toolId) => markRecentTool(resolveHubIdForPdfTool(toolId))}
             onSaveOutput={async (blob, name, kind, pageCount, extractedText) => {
               await storeBlobAsDocument(blob, name, kind, 'tool', null, pageCount, extractedText);
             }}
@@ -812,62 +977,7 @@ export default function App() {
               void openAction();
             });
           }}
-          onLoadBlob={async (blob, name, saveToLibrary) => {
-            const loadAction = async () => {
-              const info = resolveFileType(name, blob.type);
-              if (saveToLibrary) {
-                const pageCount =
-                  info.format === 'pdf'
-                    ? await getPdfPageCount(blob).catch(() => undefined)
-                    : undefined;
-                const normalizedBlob =
-                  blob.type && blob.type !== 'application/octet-stream'
-                    ? blob
-                    : new Blob([blob], { type: info.mimeType });
-                const saved = await storeBlobAsDocument(
-                  normalizedBlob,
-                  name,
-                  info.docKind,
-                  'imported',
-                  null,
-                  pageCount
-                );
-                setViewerDoc(saved);
-                setViewerBlob(normalizedBlob);
-                pushNavigationState({
-                  view: 'viewer',
-                  docId: saved.id,
-                  toolLaunch: null,
-                });
-              } else {
-                setViewerDoc({
-                  id: generateId('tmp'),
-                  name,
-                  mimeType:
-                    blob.type && blob.type !== 'application/octet-stream'
-                      ? blob.type
-                      : info.mimeType,
-                  kind: info.docKind,
-                  size: blob.size,
-                  folderId: null,
-                  favorite: false,
-                  createdAt: Date.now(),
-                  updatedAt: Date.now(),
-                  source: 'imported',
-                  contentHash: '',
-                });
-                setViewerBlob(blob);
-                pushNavigationState({
-                  view: 'viewer',
-                  docId: null,
-                  toolLaunch: null,
-                });
-              }
-            };
-            requestWithUnsavedGuard(() => {
-              void loadAction();
-            });
-          }}
+          onLoadBlob={openLocalFileInViewer}
           onSaveCopyToLibrary={async (copyBlob, copyName, kind) => {
             await storeBlobAsDocument(copyBlob, copyName, kind, 'tool', null);
           }}
@@ -900,6 +1010,8 @@ export default function App() {
           locale={settings.locale}
           documents={documents}
           folders={folders}
+          initialScope={documentsScopeRequest.scope}
+          scopeRequestKey={documentsScopeRequest.key}
           onOpenDocument={handleOpenDocument}
           onImportFiles={async (picked, folderId) => {
             for (const f of picked) {

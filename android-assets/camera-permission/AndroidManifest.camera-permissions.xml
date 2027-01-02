@@ -1,0 +1,23 @@
+<!--
+  Reference AndroidManifest.xml configuration for Cutify Camera Permission support.
+  Merge into android/app/src/main/AndroidManifest.xml at the <manifest> root level
+  (outside <application>).
+
+  Notes:
+  - Declaring android.permission.CAMERA registers Camera under Android App Info -> Permissions
+    and enables runtime CAMERA permission prompts via Capacitor's CameraPermissionPlugin
+    as well as live viewfinder capture in Android WebView across Android 6.0+ (API 23+).
+  - android.hardware.camera and android.hardware.camera.autofocus use android:required="false"
+    so devices without a physical camera can still install Cutify and import images.
+  - No audio, location, or broad storage permissions are added.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+</manifest>

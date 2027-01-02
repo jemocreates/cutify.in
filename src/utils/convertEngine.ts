@@ -40,6 +40,39 @@ export interface ConversionMeta {
   outputExt: string;
 }
 
+export type ImageFormat = 'jpg' | 'png' | 'webp';
+
+export const IMAGE_CONVERTER_ACCEPT = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp';
+
+export function detectImageFormat(name: string, mime = ''): ImageFormat | null {
+  const lowerMime = mime.toLowerCase().split(';')[0].trim();
+  const lowerName = name.toLowerCase();
+  if (lowerMime === 'image/jpeg' || lowerMime === 'image/jpg' || lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) {
+    return 'jpg';
+  }
+  if (lowerMime === 'image/png' || lowerName.endsWith('.png')) {
+    return 'png';
+  }
+  if (lowerMime === 'image/webp' || lowerName.endsWith('.webp')) {
+    return 'webp';
+  }
+  return null;
+}
+
+export function resolveImageConversionPair(
+  source: ImageFormat,
+  target: ImageFormat
+): ConversionId | null {
+  if (source === target) return null;
+  if (source === 'jpg' && target === 'png') return 'jpg-to-png';
+  if (source === 'jpg' && target === 'webp') return 'jpg-to-webp';
+  if (source === 'png' && target === 'jpg') return 'png-to-jpg';
+  if (source === 'png' && target === 'webp') return 'png-to-webp';
+  if (source === 'webp' && target === 'jpg') return 'webp-to-jpg';
+  if (source === 'webp' && target === 'png') return 'webp-to-png';
+  return null;
+}
+
 export const CONVERSION_LIST: ConversionMeta[] = [
   // PDF conversions
   { id: 'pdf-to-docx', group: 'pdf', accept: 'application/pdf,.pdf', outputExt: '.docx' },
@@ -676,7 +709,8 @@ async function convertPdfToImages(
   const fmt = target === 'jpg' ? 'jpeg' : 'png';
   const scale = options.renderScale || 1.6;
   const stem = fileStem(fileName);
-  const rawImages = await renderPdfToImages(blob, fmt, scale, onProgress);
+  const quality = Math.max(0.4, Math.min(1, (options.quality ?? 92) / 100));
+  const rawImages = await renderPdfToImages(blob, fmt, scale, onProgress, quality);
   const images: ConvertImageItem[] = rawImages.map((img, i) => ({
     name: `${stem}-page-${String(i + 1).padStart(3, '0')}.${target}`,
     blob: img.blob,
@@ -842,6 +876,31 @@ async function convertImagesToPdf(
     warningCodes: [],
     durationMs: Math.round(performance.now() - start),
   };
+}
+
+/**
+ * Unified Image Converter entry point handling any JPG/PNG/WebP -> JPG/PNG/WebP
+ * conversion (including re-encoding/resizing when source and target formats match).
+ */
+export async function convertUnifiedImage(
+  blob: Blob,
+  fileName: string,
+  target: ImageFormat,
+  options: ConvertOptions = {},
+  onProgress?: (pct: number) => void
+): Promise<ConvertResult> {
+  const source = detectImageFormat(fileName, blob.type) ?? 'png';
+  const mappedPair = resolveImageConversionPair(source, target);
+  const fallbackId: ConversionId =
+    target === 'jpg' ? 'png-to-jpg' : target === 'webp' ? 'png-to-webp' : 'jpg-to-png';
+  return convertImageFormat(
+    blob,
+    fileName,
+    mappedPair ?? fallbackId,
+    target,
+    options,
+    onProgress
+  );
 }
 
 export async function runConversion(

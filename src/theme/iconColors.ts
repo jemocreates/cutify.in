@@ -1,4 +1,4 @@
-import type { DocumentItem, PdfToolCategory, PdfToolId, ScannerKind, AppView } from '../types';
+import type { DocumentItem, PdfToolId, ScannerKind, AppView } from '../types';
 import type { ConversionId } from '../utils/convertEngine';
 import type { HubCategoryId } from '../data/toolsHubCatalog';
 
@@ -48,35 +48,27 @@ export const TOOL_ICON_TONE: Record<string, IconTone> = {
   'pdf-to-jpg': 'blue',
   'pdf-to-png': 'blue',
   'pdf-to-image': 'blue',
-  'extract-images': 'blue',
   'image-to-pdf': 'red',
-  'pdf-to-zip': 'purple',
   'pdf-to-text': 'blue',
 
   // PDF Editing & Organization
   merge: 'red',
   split: 'red',
-  'delete-pages': 'rose',
-  'rearrange-pages': 'amber',
-  'rotate-pages': 'orange',
+  'organize-pages': 'amber',
   'pdf-redact-crop': 'red',
   signature: 'indigo',
   watermark: 'purple',
   'page-numbers': 'cyan',
-  bookmarks: 'amber',
 
   // Optimization
   grayscale: 'neutral',
-  repair: 'teal',
-  compare: 'indigo',
 
   // Security
-  protect: 'green',
   unlock: 'green',
-  metadata: 'cyan',
 
   // Image Tools
   'image-editor': 'blue',
+  'image-converter': 'blue',
   'jpg-to-png': 'blue',
   'png-to-jpg': 'blue',
   'jpg-to-webp': 'blue',
@@ -87,16 +79,14 @@ export const TOOL_ICON_TONE: Record<string, IconTone> = {
   // Scan & Create
   'scan-document': 'teal',
   'scan-book': 'teal',
-  'scan-photo': 'blue',
   'scan-doc': 'teal',
 
   // View & Manage
   'pdf-viewer': 'red',
   'open-pdf': 'red',
+  'open-pdf-picker': 'red',
   'all-tools': 'orange',
   documents: 'blue',
-  'recent-docs': 'blue',
-  settings: 'neutral',
 };
 
 export const NAV_ICON_TONE: Record<AppView, IconTone> = {
@@ -109,26 +99,15 @@ export const NAV_ICON_TONE: Record<AppView, IconTone> = {
 };
 
 export const HUB_CATEGORY_TONE: Record<HubCategoryId, IconTone> = {
-  pdf: 'red',
-  compress: 'orange',
-  image: 'blue',
-  convert: 'indigo',
-  'view-manage': 'purple',
-  'scan-create': 'teal',
-};
-
-export const PDF_CATEGORY_TONE: Record<PdfToolCategory, IconTone> = {
-  all: 'neutral',
-  editing: 'red',
-  optimization: 'teal',
-  security: 'green',
-  conversion: 'indigo',
+  'pdf-essentials': 'red',
+  'image-tools': 'blue',
+  'doc-conversion': 'indigo',
+  'file-viewer': 'purple',
 };
 
 export const SCANNER_KIND_TONE: Record<ScannerKind, IconTone> = {
   document: 'teal',
   book: 'teal',
-  photo: 'blue',
 };
 
 export function getToolIconTone(id: string): IconTone {

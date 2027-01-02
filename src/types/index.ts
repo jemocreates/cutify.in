@@ -19,7 +19,7 @@ export type AppView =
   | 'documents'
   | 'settings';
 
-export type ScannerKind = 'document' | 'book' | 'photo';
+export type ScannerKind = 'document' | 'book';
 
 export type ScanMode = 'single' | 'two-page' | 'manual' | 'batch';
 
@@ -42,41 +42,36 @@ export type PdfToolCategory =
 
 export type ToolAvailability = 'offline' | 'online';
 
+export type ToolTier = 'essential' | 'advanced';
+
 export type PdfToolId =
-  // Editing (10)
+  // Editing
   | 'merge'
   | 'split'
-  | 'delete-pages'
-  | 'rearrange-pages'
-  | 'rotate-pages'
+  | 'organize-pages'
   | 'signature'
   | 'watermark'
   | 'page-numbers'
-  | 'bookmarks'
   | 'pdf-redact-crop'
-  // Optimization (4)
+  // Optimization
   | 'compress'
   | 'grayscale'
-  | 'repair'
-  | 'compare'
-  // Security (3)
-  | 'protect'
+  // Security
   | 'unlock'
-  | 'metadata'
-  // Conversion (7)
+  // Conversion & Image
   | 'convert'
   | 'pdf-to-image'
   | 'image-to-pdf'
-  | 'pdf-to-zip'
-  | 'extract-images'
   | 'pdf-to-text'
-  | 'image-editor';
+  | 'image-editor'
+  | 'image-converter';
 
 export interface PdfToolDefinition {
   id: PdfToolId;
   category: Exclude<PdfToolCategory, 'all'>;
   icon: string;
   availability?: ToolAvailability;
+  tier?: ToolTier;
 }
 
 export interface Point2D {

@@ -1,22 +1,18 @@
-import { AppView, PdfToolId, ScannerKind, ToolAvailability } from '../types';
+import { AppView, PdfToolId, ScannerKind, ToolAvailability, ToolTier } from '../types';
 import { ConversionId } from '../utils/convertEngine';
 import { TranslationStrings } from '../i18n/translations';
 
 export type HubCategoryId =
-  | 'compress'
-  | 'convert'
-  | 'pdf'
-  | 'image'
-  | 'scan-create'
-  | 'view-manage';
+  | 'pdf-essentials'
+  | 'image-tools'
+  | 'doc-conversion'
+  | 'file-viewer';
 
 export const HUB_CATEGORY_ORDER: HubCategoryId[] = [
-  'pdf',
-  'compress',
-  'image',
-  'convert',
-  'view-manage',
-  'scan-create',
+  'pdf-essentials',
+  'image-tools',
+  'doc-conversion',
+  'file-viewer',
 ];
 
 export type CompressFocusMode = 'all' | 'pdf' | 'image';
@@ -31,6 +27,7 @@ export type HubToolTarget =
 export interface HubToolEntry {
   id: string;
   category: HubCategoryId;
+  tier: ToolTier;
   icon: string;
   availability: ToolAvailability;
   target: HubToolTarget;
@@ -39,15 +36,16 @@ export interface HubToolEntry {
 }
 
 /**
- * Single unified directory mapping every existing Cutify tool, scanner mode,
- * compression mode, format conversion, viewer, library, settings screen,
- * and hybrid online/offline feature without duplicating code.
+ * Student-focused simplified catalogue:
+ * - 17 primary tools across 4 categories (PDF Essentials, Image Tools, Document Conversion, File Viewer)
+ * - 6 specialist tools in a collapsible Advanced section
  */
 export const ALL_TOOLS_CATALOG: HubToolEntry[] = [
-  // ── Compress (2) ──────────────────────────────────────────────────────────
+  // ── 1. PDF Essentials (7 main) ───────────────────────────────────────────
   {
     id: 'pdf-compress',
-    category: 'compress',
+    category: 'pdf-essentials',
+    tier: 'essential',
     icon: 'Minimize2',
     availability: 'offline',
     target: { type: 'compress', mode: 'pdf' },
@@ -58,8 +56,84 @@ export const ALL_TOOLS_CATALOG: HubToolEntry[] = [
     }),
   },
   {
+    id: 'merge',
+    category: 'pdf-essentials',
+    tier: 'essential',
+    icon: 'Layers',
+    availability: 'offline',
+    target: { type: 'pdf-tool', toolId: 'merge' },
+    keywords: ['pdf', 'merge', 'combine', 'join', 'append'],
+    getCopy: (t) => t.tools.items.merge,
+  },
+  {
+    id: 'split',
+    category: 'pdf-essentials',
+    tier: 'essential',
+    icon: 'Scissors',
+    availability: 'offline',
+    target: { type: 'pdf-tool', toolId: 'split' },
+    keywords: ['pdf', 'split', 'extract', 'pages', 'range', 'separate'],
+    getCopy: (t) => t.tools.items.split,
+  },
+  {
+    id: 'organize-pages',
+    category: 'pdf-essentials',
+    tier: 'essential',
+    icon: 'ArrowUpDown',
+    availability: 'offline',
+    target: { type: 'pdf-tool', toolId: 'organize-pages' },
+    keywords: [
+      'pdf',
+      'organize',
+      'pages',
+      'delete',
+      'remove',
+      'rearrange',
+      'reorder',
+      'rotate',
+      'sort',
+      '90',
+      '180',
+      '270',
+    ],
+    getCopy: (t) => t.tools.items['organize-pages'],
+  },
+  {
+    id: 'signature',
+    category: 'pdf-essentials',
+    tier: 'essential',
+    icon: 'PenTool',
+    availability: 'offline',
+    target: { type: 'pdf-tool', toolId: 'signature' },
+    keywords: ['pdf', 'signature', 'sign', 'draw', 'type', 'stamp'],
+    getCopy: (t) => t.tools.items.signature,
+  },
+  {
+    id: 'page-numbers',
+    category: 'pdf-essentials',
+    tier: 'essential',
+    icon: 'Hash',
+    availability: 'offline',
+    target: { type: 'pdf-tool', toolId: 'page-numbers' },
+    keywords: ['pdf', 'page', 'numbers', 'numbering', 'header', 'footer'],
+    getCopy: (t) => t.tools.items['page-numbers'],
+  },
+  {
+    id: 'grayscale',
+    category: 'pdf-essentials',
+    tier: 'essential',
+    icon: 'Contrast',
+    availability: 'offline',
+    target: { type: 'pdf-tool', toolId: 'grayscale' },
+    keywords: ['pdf', 'grayscale', 'black', 'white', 'bw', 'monochrome', 'ink', 'print'],
+    getCopy: (t) => t.tools.items.grayscale,
+  },
+
+  // ── 2. Image Tools (5 main) ──────────────────────────────────────────────
+  {
     id: 'image-compress',
-    category: 'compress',
+    category: 'image-tools',
+    tier: 'essential',
     icon: 'ImageDown',
     availability: 'offline',
     target: { type: 'compress', mode: 'image' },
@@ -69,248 +143,10 @@ export const ALL_TOOLS_CATALOG: HubToolEntry[] = [
       desc: t.toolsHub.items['image-compress'].desc,
     }),
   },
-
-  // ── Convert (10) ──────────────────────────────────────────────────────────
-  {
-    id: 'pdf-to-docx',
-    category: 'convert',
-    icon: 'FileText',
-    availability: 'offline',
-    target: { type: 'convert', conversionId: 'pdf-to-docx' },
-    keywords: ['pdf', 'word', 'doc', 'docx', 'document', 'convert', 'editable'],
-    getCopy: (t) => t.convertStudio.items['pdf-to-docx'],
-  },
-  {
-    id: 'pdf-to-xlsx',
-    category: 'convert',
-    icon: 'FileSpreadsheet',
-    availability: 'offline',
-    target: { type: 'convert', conversionId: 'pdf-to-xlsx' },
-    keywords: ['pdf', 'excel', 'xls', 'xlsx', 'spreadsheet', 'table', 'convert'],
-    getCopy: (t) => t.convertStudio.items['pdf-to-xlsx'],
-  },
-  {
-    id: 'pdf-to-pptx',
-    category: 'convert',
-    icon: 'Presentation',
-    availability: 'offline',
-    target: { type: 'convert', conversionId: 'pdf-to-pptx' },
-    keywords: ['pdf', 'powerpoint', 'ppt', 'pptx', 'slides', 'presentation', 'convert'],
-    getCopy: (t) => t.convertStudio.items['pdf-to-pptx'],
-  },
-  {
-    id: 'pdf-to-jpg',
-    category: 'convert',
-    icon: 'FileImage',
-    availability: 'offline',
-    target: { type: 'convert', conversionId: 'pdf-to-jpg' },
-    keywords: ['pdf', 'jpg', 'jpeg', 'image', 'photo', 'export', 'convert', 'render'],
-    getCopy: (t) => t.convertStudio.items['pdf-to-jpg'],
-  },
-  {
-    id: 'pdf-to-png',
-    category: 'convert',
-    icon: 'Image',
-    availability: 'offline',
-    target: { type: 'convert', conversionId: 'pdf-to-png' },
-    keywords: ['pdf', 'png', 'image', 'lossless', 'export', 'convert', 'render'],
-    getCopy: (t) => t.convertStudio.items['pdf-to-png'],
-  },
-  {
-    id: 'image-to-pdf',
-    category: 'convert',
-    icon: 'FilePlus2',
-    availability: 'offline',
-    target: { type: 'convert', conversionId: 'image-to-pdf' },
-    keywords: ['image', 'jpg', 'jpeg', 'png', 'webp', 'pdf', 'combine', 'convert', 'photo'],
-    getCopy: (t) => t.convertStudio.items['image-to-pdf'],
-  },
-  {
-    id: 'pdf-to-image',
-    category: 'convert',
-    icon: 'Images',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'pdf-to-image' },
-    keywords: ['pdf', 'image', 'jpg', 'png', 'zip', 'batch', 'render', 'pages'],
-    getCopy: (t) => t.tools.items['pdf-to-image'],
-  },
-  {
-    id: 'pdf-to-zip',
-    category: 'convert',
-    icon: 'FolderArchive',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'pdf-to-zip' },
-    keywords: ['pdf', 'zip', 'archive', 'images', 'export', 'bundle'],
-    getCopy: (t) => t.tools.items['pdf-to-zip'],
-  },
-  {
-    id: 'extract-images',
-    category: 'convert',
-    icon: 'Images',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'extract-images' },
-    keywords: ['pdf', 'extract', 'images', 'photos', 'embedded', 'save'],
-    getCopy: (t) => t.tools.items['extract-images'],
-  },
-  {
-    id: 'pdf-to-text',
-    category: 'convert',
-    icon: 'FileText',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'pdf-to-text' },
-    keywords: ['pdf', 'text', 'txt', 'extract', 'copy', 'ocr'],
-    getCopy: (t) => t.tools.items['pdf-to-text'],
-  },
-  // ── PDF Tools (16) ────────────────────────────────────────────────────────
-  {
-    id: 'merge',
-    category: 'pdf',
-    icon: 'Layers',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'merge' },
-    keywords: ['pdf', 'merge', 'combine', 'join', 'append'],
-    getCopy: (t) => t.tools.items.merge,
-  },
-  {
-    id: 'split',
-    category: 'pdf',
-    icon: 'Scissors',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'split' },
-    keywords: ['pdf', 'split', 'extract', 'pages', 'range', 'separate'],
-    getCopy: (t) => t.tools.items.split,
-  },
-  {
-    id: 'delete-pages',
-    category: 'pdf',
-    icon: 'Trash2',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'delete-pages' },
-    keywords: ['pdf', 'delete', 'remove', 'pages', 'trim'],
-    getCopy: (t) => t.tools.items['delete-pages'],
-  },
-  {
-    id: 'rearrange-pages',
-    category: 'pdf',
-    icon: 'ArrowUpDown',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'rearrange-pages' },
-    keywords: ['pdf', 'rearrange', 'reorder', 'sort', 'move', 'pages'],
-    getCopy: (t) => t.tools.items['rearrange-pages'],
-  },
-  {
-    id: 'rotate-pages',
-    category: 'pdf',
-    icon: 'RotateCw',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'rotate-pages' },
-    keywords: ['pdf', 'rotate', 'orientation', '90', '180', '270', 'pages'],
-    getCopy: (t) => t.tools.items['rotate-pages'],
-  },
-  {
-    id: 'pdf-redact-crop',
-    category: 'pdf',
-    icon: 'Crop',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'pdf-redact-crop' },
-    keywords: ['pdf', 'redact', 'blackout', 'hide', 'sensitive', 'crop', 'margins', 'trim'],
-    getCopy: (t) => t.tools.items['pdf-redact-crop'],
-  },
-  {
-    id: 'signature',
-    category: 'pdf',
-    icon: 'PenTool',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'signature' },
-    keywords: ['pdf', 'signature', 'sign', 'draw', 'type', 'stamp'],
-    getCopy: (t) => t.tools.items.signature,
-  },
-  {
-    id: 'watermark',
-    category: 'pdf',
-    icon: 'Stamp',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'watermark' },
-    keywords: ['pdf', 'watermark', 'stamp', 'confidential', 'overlay', 'text'],
-    getCopy: (t) => t.tools.items.watermark,
-  },
-  {
-    id: 'page-numbers',
-    category: 'pdf',
-    icon: 'Hash',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'page-numbers' },
-    keywords: ['pdf', 'page', 'numbers', 'numbering', 'header', 'footer'],
-    getCopy: (t) => t.tools.items['page-numbers'],
-  },
-  {
-    id: 'bookmarks',
-    category: 'pdf',
-    icon: 'Bookmark',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'bookmarks' },
-    keywords: ['pdf', 'bookmarks', 'outline', 'toc', 'index', 'contents'],
-    getCopy: (t) => t.tools.items.bookmarks,
-  },
-  {
-    id: 'grayscale',
-    category: 'pdf',
-    icon: 'Contrast',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'grayscale' },
-    keywords: ['pdf', 'grayscale', 'black', 'white', 'bw', 'monochrome', 'ink'],
-    getCopy: (t) => t.tools.items.grayscale,
-  },
-  {
-    id: 'repair',
-    category: 'pdf',
-    icon: 'Wrench',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'repair' },
-    keywords: ['pdf', 'repair', 'fix', 'corrupt', 'rebuild', 'recover'],
-    getCopy: (t) => t.tools.items.repair,
-  },
-  {
-    id: 'compare',
-    category: 'pdf',
-    icon: 'GitCompareArrows',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'compare' },
-    keywords: ['pdf', 'compare', 'diff', 'differences', 'two'],
-    getCopy: (t) => t.tools.items.compare,
-  },
-  {
-    id: 'protect',
-    category: 'pdf',
-    icon: 'Lock',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'protect' },
-    keywords: ['pdf', 'protect', 'lock', 'encrypt', 'password', 'security', 'vault'],
-    getCopy: (t) => t.tools.items.protect,
-  },
-  {
-    id: 'unlock',
-    category: 'pdf',
-    icon: 'Unlock',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'unlock' },
-    keywords: ['pdf', 'unlock', 'decrypt', 'password', 'security', 'vault'],
-    getCopy: (t) => t.tools.items.unlock,
-  },
-  {
-    id: 'metadata',
-    category: 'pdf',
-    icon: 'FileCode2',
-    availability: 'offline',
-    target: { type: 'pdf-tool', toolId: 'metadata' },
-    keywords: ['pdf', 'metadata', 'title', 'author', 'subject', 'keywords', 'properties'],
-    getCopy: (t) => t.tools.items.metadata,
-  },
-
-  // ── Image Tools (7: 6 converters + 1 editor, all offline) ─────────────────
   {
     id: 'image-editor',
-    category: 'image',
+    category: 'image-tools',
+    tier: 'essential',
     icon: 'SlidersHorizontal',
     availability: 'offline',
     target: { type: 'pdf-tool', toolId: 'image-editor' },
@@ -318,68 +154,34 @@ export const ALL_TOOLS_CATALOG: HubToolEntry[] = [
     getCopy: (t) => t.tools.items['image-editor'],
   },
   {
-    id: 'jpg-to-png',
-    category: 'image',
+    id: 'image-converter',
+    category: 'image-tools',
+    tier: 'essential',
     icon: 'ArrowLeftRight',
     availability: 'offline',
-    target: { type: 'convert', conversionId: 'jpg-to-png' },
-    keywords: ['image', 'converter', 'jpg', 'jpeg', 'png', 'convert', 'lossless'],
-    getCopy: (t) => t.convertStudio.items['jpg-to-png'],
+    target: { type: 'pdf-tool', toolId: 'image-converter' },
+    keywords: [
+      'image',
+      'converter',
+      'jpg',
+      'jpeg',
+      'png',
+      'webp',
+      'convert',
+      'format',
+      'transparent',
+      'background',
+    ],
+    getCopy: (t) => t.tools.items['image-converter'],
   },
-  {
-    id: 'png-to-jpg',
-    category: 'image',
-    icon: 'ArrowLeftRight',
-    availability: 'offline',
-    target: { type: 'convert', conversionId: 'png-to-jpg' },
-    keywords: ['image', 'converter', 'png', 'jpg', 'jpeg', 'convert', 'background'],
-    getCopy: (t) => t.convertStudio.items['png-to-jpg'],
-  },
-  {
-    id: 'jpg-to-webp',
-    category: 'image',
-    icon: 'ArrowLeftRight',
-    availability: 'offline',
-    target: { type: 'convert', conversionId: 'jpg-to-webp' },
-    keywords: ['image', 'converter', 'jpg', 'jpeg', 'webp', 'convert', 'compact'],
-    getCopy: (t) => t.convertStudio.items['jpg-to-webp'],
-  },
-  {
-    id: 'png-to-webp',
-    category: 'image',
-    icon: 'ArrowLeftRight',
-    availability: 'offline',
-    target: { type: 'convert', conversionId: 'png-to-webp' },
-    keywords: ['image', 'converter', 'png', 'webp', 'convert', 'transparent'],
-    getCopy: (t) => t.convertStudio.items['png-to-webp'],
-  },
-  {
-    id: 'webp-to-jpg',
-    category: 'image',
-    icon: 'ArrowLeftRight',
-    availability: 'offline',
-    target: { type: 'convert', conversionId: 'webp-to-jpg' },
-    keywords: ['image', 'converter', 'webp', 'jpg', 'jpeg', 'convert'],
-    getCopy: (t) => t.convertStudio.items['webp-to-jpg'],
-  },
-  {
-    id: 'webp-to-png',
-    category: 'image',
-    icon: 'ArrowLeftRight',
-    availability: 'offline',
-    target: { type: 'convert', conversionId: 'webp-to-png' },
-    keywords: ['image', 'converter', 'webp', 'png', 'convert', 'lossless'],
-    getCopy: (t) => t.convertStudio.items['webp-to-png'],
-  },
-
-  // ── Scan & Create (3, all offline) ────────────────────────────────────────
   {
     id: 'scan-document',
-    category: 'scan-create',
+    category: 'image-tools',
+    tier: 'essential',
     icon: 'ScanText',
     availability: 'offline',
     target: { type: 'scanner', kind: 'document' },
-    keywords: ['scan', 'scanner', 'pdf', 'document', 'camera', 'crop', 'ocr', 'create'],
+    keywords: ['scan', 'scanner', 'pdf', 'document', 'photo', 'camera', 'crop', 'ocr', 'restore'],
     getCopy: (t) => ({
       name: t.home.shortcuts.scanDoc,
       desc: t.home.shortcuts.scanDocDesc,
@@ -387,7 +189,8 @@ export const ALL_TOOLS_CATALOG: HubToolEntry[] = [
   },
   {
     id: 'scan-book',
-    category: 'scan-create',
+    category: 'image-tools',
+    tier: 'essential',
     icon: 'BookOpen',
     availability: 'offline',
     target: { type: 'scanner', kind: 'book' },
@@ -397,27 +200,48 @@ export const ALL_TOOLS_CATALOG: HubToolEntry[] = [
       desc: t.home.shortcuts.scanBookDesc,
     }),
   },
+
+  // ── 3. Document Conversion (3 main) ──────────────────────────────────────
   {
-    id: 'scan-photo',
-    category: 'scan-create',
-    icon: 'ImagePlus',
+    id: 'pdf-to-docx',
+    category: 'doc-conversion',
+    tier: 'essential',
+    icon: 'FileText',
     availability: 'offline',
-    target: { type: 'scanner', kind: 'photo' },
-    keywords: ['scan', 'scanner', 'photo', 'picture', 'restore', 'enhance', 'digitize'],
-    getCopy: (t) => ({
-      name: t.home.shortcuts.scanPhoto,
-      desc: t.home.shortcuts.scanPhotoDesc,
-    }),
+    target: { type: 'convert', conversionId: 'pdf-to-docx' },
+    keywords: ['pdf', 'word', 'doc', 'docx', 'document', 'convert', 'editable'],
+    getCopy: (t) => t.convertStudio.items['pdf-to-docx'],
+  },
+  {
+    id: 'image-to-pdf',
+    category: 'doc-conversion',
+    tier: 'essential',
+    icon: 'FilePlus2',
+    availability: 'offline',
+    target: { type: 'convert', conversionId: 'image-to-pdf' },
+    keywords: ['image', 'jpg', 'jpeg', 'png', 'webp', 'pdf', 'combine', 'convert', 'photo', 'assignment'],
+    getCopy: (t) => t.convertStudio.items['image-to-pdf'],
+  },
+  {
+    id: 'pdf-to-image',
+    category: 'doc-conversion',
+    tier: 'essential',
+    icon: 'Images',
+    availability: 'offline',
+    target: { type: 'pdf-tool', toolId: 'pdf-to-image' },
+    keywords: ['pdf', 'image', 'jpg', 'jpeg', 'png', 'zip', 'batch', 'render', 'pages', 'export'],
+    getCopy: (t) => t.tools.items['pdf-to-image'],
   },
 
-  // ── View & Manage (3, all offline) ────────────────────────────────────────
+  // ── 4. File Viewer & Workspace (2 main) ──────────────────────────────────
   {
     id: 'pdf-viewer',
-    category: 'view-manage',
+    category: 'file-viewer',
+    tier: 'essential',
     icon: 'FileText',
     availability: 'offline',
     target: { type: 'view', view: 'viewer' },
-    keywords: ['pdf', 'viewer', 'read', 'reader', 'search', 'zoom', 'print', 'bookmarks'],
+    keywords: ['file', 'viewer', 'pdf', 'docx', 'xlsx', 'csv', 'txt', 'read', 'reader', 'search', 'print'],
     getCopy: (t) => ({
       name: t.viewer.title,
       desc: t.home.shortcuts.openPdfDesc,
@@ -425,7 +249,8 @@ export const ALL_TOOLS_CATALOG: HubToolEntry[] = [
   },
   {
     id: 'documents',
-    category: 'view-manage',
+    category: 'file-viewer',
+    tier: 'essential',
     icon: 'FolderOpen',
     availability: 'offline',
     target: { type: 'view', view: 'documents' },
@@ -435,17 +260,67 @@ export const ALL_TOOLS_CATALOG: HubToolEntry[] = [
       desc: t.home.shortcuts.recentDocsDesc,
     }),
   },
+
+  // ── Collapsible Advanced Section (6 specialist tools) ────────────────────
   {
-    id: 'settings',
-    category: 'view-manage',
-    icon: 'Settings',
+    id: 'pdf-to-xlsx',
+    category: 'doc-conversion',
+    tier: 'advanced',
+    icon: 'FileSpreadsheet',
     availability: 'offline',
-    target: { type: 'view', view: 'settings' },
-    keywords: ['settings', 'preferences', 'language', 'theme', 'dark', 'light', 'storage', 'connect'],
-    getCopy: (t) => ({
-      name: t.settings.title,
-      desc: t.toolsHub.items.settings.desc,
-    }),
+    target: { type: 'convert', conversionId: 'pdf-to-xlsx' },
+    keywords: ['pdf', 'excel', 'xls', 'xlsx', 'spreadsheet', 'table', 'convert', 'advanced'],
+    getCopy: (t) => t.convertStudio.items['pdf-to-xlsx'],
+  },
+  {
+    id: 'pdf-to-pptx',
+    category: 'doc-conversion',
+    tier: 'advanced',
+    icon: 'Presentation',
+    availability: 'offline',
+    target: { type: 'convert', conversionId: 'pdf-to-pptx' },
+    keywords: ['pdf', 'powerpoint', 'ppt', 'pptx', 'slides', 'presentation', 'convert', 'advanced'],
+    getCopy: (t) => t.convertStudio.items['pdf-to-pptx'],
+  },
+  {
+    id: 'pdf-to-text',
+    category: 'doc-conversion',
+    tier: 'advanced',
+    icon: 'FileText',
+    availability: 'offline',
+    target: { type: 'pdf-tool', toolId: 'pdf-to-text' },
+    keywords: ['pdf', 'text', 'txt', 'extract', 'copy', 'advanced'],
+    getCopy: (t) => t.tools.items['pdf-to-text'],
+  },
+  {
+    id: 'pdf-redact-crop',
+    category: 'pdf-essentials',
+    tier: 'advanced',
+    icon: 'Crop',
+    availability: 'offline',
+    target: { type: 'pdf-tool', toolId: 'pdf-redact-crop' },
+    keywords: ['pdf', 'redact', 'blackout', 'hide', 'sensitive', 'crop', 'margins', 'trim', 'advanced'],
+    getCopy: (t) => t.tools.items['pdf-redact-crop'],
+  },
+  {
+    id: 'unlock',
+    category: 'pdf-essentials',
+    tier: 'advanced',
+    icon: 'Unlock',
+    availability: 'offline',
+    target: { type: 'pdf-tool', toolId: 'unlock' },
+    keywords: ['pdf', 'unlock', 'decrypt', 'password', 'security', 'vault', 'advanced'],
+    getCopy: (t) => t.tools.items.unlock,
+  },
+  {
+    id: 'watermark',
+    category: 'pdf-essentials',
+    tier: 'advanced',
+    icon: 'Stamp',
+    availability: 'offline',
+    target: { type: 'pdf-tool', toolId: 'watermark' },
+    keywords: ['pdf', 'watermark', 'stamp', 'confidential', 'overlay', 'text', 'advanced'],
+    getCopy: (t) => t.tools.items.watermark,
   },
 ];
 
@@ -454,6 +329,16 @@ export function filterVisibleCatalog(
   isOnline: boolean
 ): HubToolEntry[] {
   return isOnline ? catalog : catalog.filter((entry) => entry.availability === 'offline');
+}
+
+export function splitCatalogByTier(catalog: HubToolEntry[]): {
+  essential: HubToolEntry[];
+  advanced: HubToolEntry[];
+} {
+  return {
+    essential: catalog.filter((entry) => entry.tier === 'essential'),
+    advanced: catalog.filter((entry) => entry.tier === 'advanced'),
+  };
 }
 
 export function getHubToolById(id: string): HubToolEntry | undefined {
@@ -472,10 +357,12 @@ export function filterHubTools(
     if (tokens.length === 0) return true;
     const copy = entry.getCopy(t);
     const catLabel = t.toolsHub.categories[entry.category].toLowerCase();
+    const tierLabel = entry.tier === 'advanced' ? t.toolsHub.advancedTitle.toLowerCase() : '';
     const haystack = [
       copy.name.toLowerCase(),
       copy.desc.toLowerCase(),
       catLabel,
+      tierLabel,
       ...entry.keywords,
     ].join(' ');
     return tokens.every((token) => haystack.includes(token));
@@ -484,19 +371,11 @@ export function filterHubTools(
 
 export function resolveHubIdForScanner(kind: ScannerKind): string {
   if (kind === 'book') return 'scan-book';
-  if (kind === 'photo') return 'scan-photo';
   return 'scan-document';
 }
 
 export function resolveHubIdForView(view: AppView): string | null {
   if (view === 'viewer') return 'pdf-viewer';
   if (view === 'documents') return 'documents';
-  if (view === 'settings') return 'settings';
   return null;
-}
-
-export function resolveHubIdForPdfTool(toolId: PdfToolId): string {
-  if (toolId === 'compress') return 'pdf-compress';
-  if (toolId === 'convert') return 'pdf-to-docx';
-  return toolId;
 }

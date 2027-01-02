@@ -8,8 +8,10 @@ import {
 } from './compressEngine';
 import {
   clusterRowsIntoTableGrid,
+  detectImageFormat,
   groupPdfTextIntoLines,
   parseExcelCellValue,
+  resolveImageConversionPair,
   validateConversionInput,
 } from './convertEngine';
 
@@ -84,6 +86,24 @@ test('validateConversionInput accepts valid formats and rejects mismatches clean
     true
   );
   assert.equal(validateConversionInput('image-to-pdf', [{ name: 'doc.pdf', type: 'application/pdf' }]).errorKey, 'wrongImage');
+});
+
+test('detectImageFormat and resolveImageConversionPair handle all supported image conversions', () => {
+  assert.equal(detectImageFormat('scan.JPG', ''), 'jpg');
+  assert.equal(detectImageFormat('image', 'image/jpeg'), 'jpg');
+  assert.equal(detectImageFormat('figure.png', 'image/png'), 'png');
+  assert.equal(detectImageFormat('slide.webp', 'image/webp'), 'webp');
+  assert.equal(detectImageFormat('notes.pdf', 'application/pdf'), null);
+
+  assert.equal(resolveImageConversionPair('jpg', 'png'), 'jpg-to-png');
+  assert.equal(resolveImageConversionPair('jpg', 'webp'), 'jpg-to-webp');
+  assert.equal(resolveImageConversionPair('png', 'jpg'), 'png-to-jpg');
+  assert.equal(resolveImageConversionPair('png', 'webp'), 'png-to-webp');
+  assert.equal(resolveImageConversionPair('webp', 'jpg'), 'webp-to-jpg');
+  assert.equal(resolveImageConversionPair('webp', 'png'), 'webp-to-png');
+  assert.equal(resolveImageConversionPair('jpg', 'jpg'), null);
+  assert.equal(resolveImageConversionPair('png', 'png'), null);
+  assert.equal(resolveImageConversionPair('webp', 'webp'), null);
 });
 
 test('groupPdfTextIntoLines and clusterRowsIntoTableGrid reconstruct aligned spreadsheet columns', () => {
